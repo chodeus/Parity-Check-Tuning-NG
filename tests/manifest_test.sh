@@ -4,9 +4,9 @@ set -uo pipefail
 # shellcheck source=tests/lib.sh
 . "$(dirname "$0")/lib.sh"
 name=parity.check.tuning
-manifest() { xmllint --noent --xpath "string($1)" "$repo/$name.plg"; }
-version=$(manifest /PLUGIN/@version)
-[ -n "$version" ] || { echo "FAIL the manifest cannot be read"; exit 1; }
+version=2026.12.27.1
+manifest() { sed -E "s|^(<!ENTITY version \")[^\"]*|\1$version|" "$repo/$name.plg" | xmllint --noent --xpath "string($1)" -; }
+[ "$(manifest /PLUGIN/@version)" = "$version" ] || { echo "FAIL the manifest cannot be read"; exit 1; }
 step() { manifest "//FILE[$1]/INLINE" | moved > "$root/step.sh"; PATH="$root/bin:$PATH" bash "$root/step.sh" > "$root/step.log" 2>&1; }
 install() {
   local unpack

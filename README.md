@@ -1,11 +1,17 @@
 # Parity Check Tuning NG  
 
-A fork, by chodeus, of Parity Check Tuning by Dave Walker (itimpi). Changes since December 2026 are listed in `parity.check.tuning.plg`. Please don't ask for help with it in the Unraid forums.
+A fork, by chodeus, of Parity Check Tuning by Dave Walker (itimpi). Changes are listed in [CHANGELOG.md](CHANGELOG.md). Please don't ask for help with it in the Unraid forums.
 
 To install it, paste this into **Plugins > Install Plugin**. If you have the original, install this over it: uninstalling the original first deletes its settings.
 
 ```
-https://raw.githubusercontent.com/chodeus/Parity-Check-Tuning-NG/master/parity.check.tuning.plg
+https://raw.githubusercontent.com/chodeus/Parity-Check-Tuning-NG/main/parity.check.tuning.plg
+```
+
+New versions are tried out in the beta first. To get those, install this one instead, over whichever version you have:
+
+```
+https://raw.githubusercontent.com/chodeus/Parity-Check-Tuning-NG/beta/parity.check.tuning.plg
 ```
 
 Fine-tune the execution of long-running array operations such as Parity Checks, Parity-Sync/Data Rebuild, and Disk Clear so they are automatically run in increments at convenient times rather than having to run to completion uninterrupted.

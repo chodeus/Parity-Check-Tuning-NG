@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    branches: [main, beta]
   pull_request:
 
 permissions:
@@ -27,6 +27,24 @@ jobs:
       - name: Plugin manifest
         run: xmllint --noout parity.check.tuning.plg
 
+      - name: Checkout release scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          repository: chodeus/chodeus-ops
+          ref: 913ced806eeb4d8fca11fce2214ad8d650b10ab9 # main
+          path: .ops
+          sparse-checkout: scripts
+
+      - name: Changelog and manifest agree
+        env:
+          BRANCH: ${{ github.base_ref || github.ref_name }}
+        run: |
+          channel=stable
+          [ "$BRANCH" != beta ] || channel=beta
+          # Add --verify-asset once this repo has its first release
+          python3 .ops/scripts/plg_release.py check --changelog CHANGELOG.md --plg parity.check.tuning.plg --channel "$channel" --branch "$BRANCH"
+
       - name: Shell lint
         run: git ls-files -z '*.sh' | xargs -0 shellcheck -x
 
@@ -42,3 +60,17 @@ jobs:
           failed=0
           for t in tests/*_test.sh; do bash "$t" || { echo "::error::$t failed"; failed=1; }; done
           exit "$failed"
+
+  notify-failure:
+    needs: test
+    if: failure() && github.event_name != 'pull_request'
+    permissions: {}
+    uses: chodeus/chodeus-ops/.github/workflows/notify-discord.yml@913ced806eeb4d8fca11fce2214ad8d650b10ab9 # main
+    with:
+      event_type: build
+      status: failure
+      title: "❌ CI failed: ${{ github.ref_name }}"
+      description: Validation failed; see the run.
+      commit_sha: ${{ github.sha }}
+    secrets:
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
