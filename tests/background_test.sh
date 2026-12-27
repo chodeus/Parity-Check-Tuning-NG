@@ -1,0 +1,111 @@
+#!/bin/bash
+# Runs the shipped script as cron does while Unraid's mover, or an appdata backup, starts and stops during a parity check.
+set -uo pipefail
+# shellcheck source=tests/lib.sh
+. "$(dirname "$0")/lib.sh"
+half='Scheduled Non-Correcting Parity-Check (50.0% completed)'
+mover_starts() { echo 4242 > "$root/var/run/mover.pid"; mkdir -p "$root/proc/4242"; printf '%s\0' "$@" > "$root/proc/4242/cmdline"; }
+mover_ends() { rm -r "$root/var/run/mover.pid" "$root/proc/4242"; }
+
+for cmdline in "/bin/bash /usr/local/sbin/mover start" "/bin/bash /usr/local/emhttp/plugins/ca.mover.tuning/age_mover start"; do
+  array
+  # shellcheck disable=SC2086
+  mover_starts $cmdline
+  plugin monitor
+  check "${cmdline#* } pauses the check, with one notification" "$(did)" "nocheck PAUSE
+Mover running: Paused | $half"
+  plugin monitor
+  check "and is left to run" "$(did)" ""
+  mover_ends
+  plugin monitor
+  check "and the check resumes when it ends, with one notification" "$(did)" "check resume
+Mover no longer running: Resumed | $half"
+done
+
+array
+printf '#!/bin/bash\necho "root 1 /usr/bin/python3 /app/seedbox-mover.py"\necho "root 2 sh -c ps -ef | grep mover"\necho "root 3 grep mover"\n' > "$root/bin/ps"
+chmod +x "$root/bin/ps"
+plugin monitor
+check "another program with mover in its name does not pause the check" "$(did)" ""
+mover_starts /usr/sbin/nginx
+plugin monitor
+check "nor does the number a killed mover left behind, now that of another program" "$(did)" ""
+
+array
+"$root/bin/mdcmd" nocheck PAUSE; did >/dev/null
+mover_starts /bin/bash /usr/local/sbin/mover
+plugin monitor; did >/dev/null
+mover_ends
+plugin monitor
+check "a check paused by hand stays paused when the mover ends" "$(did)" "Mover no longer running | $half"
+
+array
+mover_starts /bin/bash /usr/local/sbin/mover
+plugin monitor; did >/dev/null
+rm "$flash/parity.check.tuning.increment"
+setting parityTuningResumeHour 0; setting parityTuningResumeMinute 0; setting parityTuningPauseHour 0; setting parityTuningPauseMinute 0
+mover_ends
+plugin monitor
+check "a check is not resumed outside its increment window, and a notification says so" "$(did)" \
+  "Mover no longer running: Array operation not resumed - outside increment window | $half"
+
+array
+mover_starts /bin/bash /usr/local/sbin/mover
+touch "$root/tmp/appdata.backup/running"
+plugin monitor
+check "mover and a backup at once pause the check once" "$(did)" "nocheck PAUSE
+Mover running, CA Backup or Restore running: Paused | $half"
+mover_ends
+plugin monitor
+check "the check stays paused while the backup still runs" "$(did)" "Mover no longer running | $half"
+rm "$root/tmp/appdata.backup/running"
+plugin monitor
+check "and resumes when the backup ends" "$(did)" "check resume
+CA Backup or Restore no longer running: Resumed | $half"
+
+array
+"$root/bin/mdcmd" nocheck PAUSE; did >/dev/null
+mover_starts /bin/bash /usr/local/sbin/mover
+plugin resume
+check "a scheduled resume waits for the mover" "$(did)" "Mover running | $half"
+mover_ends
+plugin monitor
+check "and is made up for when the mover ends" "$(did)" "check resume
+Mover no longer running: Resumed | $half"
+
+array
+mover_starts /bin/bash /usr/local/sbin/mover
+plugin monitor; did >/dev/null
+mover_ends
+plugin resume
+check "a scheduled resume just after the mover ends resumes the check once" "$(did)" "check resume
+Mover no longer running: Resumed | $half"
+
+array
+mover_starts /bin/bash /usr/local/sbin/mover
+setting parityTuningMover 0
+plugin monitor
+check "a mover the check is not paused for is still notified" "$(did)" "Mover running | $half"
+var 0 0 1796639400
+plugin monitor; did >/dev/null
+mover_ends
+plugin monitor
+check "but not its end once the check is over" "$(did)" ""
+
+array
+"$root/bin/mdcmd" nocheck PAUSE; did >/dev/null
+date > "$flash/parity.check.tuning.partial"
+check "a scheduled resume during a partial check does not crash" "$(plugin resume; echo "exit $?")" "exit 0"
+check "and leaves the check paused" "$(did)" ""
+
+array
+setting parityTuningBackground 0
+mover_starts /bin/bash /usr/local/sbin/mover
+plugin monitor
+check "without the mover notifications, the one for a pause is sent" "$(did)" "nocheck PAUSE
+Paused: Mover Running | $half"
+setting parityTuningNotify 0
+mover_ends
+plugin monitor
+check "with both kinds off, the check resumes without a notification" "$(did)" "check resume"
+exit "$failed"

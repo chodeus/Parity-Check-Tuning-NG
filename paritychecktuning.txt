@@ -9,6 +9,7 @@
 Parity Check Tuning NG=
 Array not yet started=
 Array operation completed=
+Array operation not resumed - outside increment window=
 automatic=
 Basic=
 below critical disk temperature threshold=
@@ -38,6 +39,8 @@ No parity check entries found in syslog=
 Outside times for increments so not resuming=
 Parity Check=
 Parity Check Tuning NG logging=
+Parity history could not be read so this operation has not been added to it=
+Parity history could not be written so it has not been changed=
 Parity Sync=
 Pause an array operation at=
 Pause and Resume array operations if disks overheat=
@@ -465,6 +468,7 @@ updated cron settings are in %s=
 > operation is active even if you have not set the operation to be paused or resume while
 > such tasks are running. This can be helpful to help see when the performance of the array
 > operation is likely to be interacting badly with the background task in terms of performance.
+> If the array operation is paused or resumed because of such a task, the same notification says so.
 >
 >If you would rather not get such notifications then leave this option set to **No**.
 >The notification is sent as a **Notice** category message to the target(s) specified under *<a href="Settings/Notifications">Settings->Notification Settings</a>*.
