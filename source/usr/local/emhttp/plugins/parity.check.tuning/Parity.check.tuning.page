@@ -664,9 +664,9 @@ _(Pause array operations while appdata backup or restore running)_:
 > Setting this option to <strong>Yes</strong> means that you will be sent a notification every
 > time a background task such as Appdata Backup or mover starts or completes. If this option
 > is set then the notification is sent whenever these operations start or stop while an array
-> operation is active even if you have not set the operation to be paused or resume while
-> such tasks are running. This can be helpful to help see when the performance of the array
-> operation is likely to be interacting badly with the background task in terms of performance.
+> operation is running, even if you have not set the operation to be paused or resumed while
+> such tasks are running. None is sent about a task that changes nothing for a paused operation.
+> This can be helpful to see when the background task is likely to slow down the array operation.
 > If the array operation is paused or resumed because of such a task, the same notification says so.
 >
 >If you would rather not get such notifications then leave this option set to **No**.

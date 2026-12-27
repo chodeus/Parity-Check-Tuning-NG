@@ -117,7 +117,7 @@ restarted() {  # the array is stopped during the check and started again; with "
   plugin stopped
   if [ "$1" != unlisted ]; then page; fi
   if [ "$1" = open ]; then during_waits page; fi
-  : > "$root/mdcmd.log"
+  did > /dev/null
   plugin starting
   plugin started
 }
@@ -130,6 +130,67 @@ restarted open
 check "also while Unraid's Main page is open" "$(history)" "$older"
 restarted paused
 check "also when the check was paused before the array was stopped" "$(history)" "$older"
+
+# The array takes minutes to stop its services and to mount its disks, and cron goes on meanwhile
+array
+setting parityTuningRestart 1
+plugin monitor
+plugin stopping
+canceled "$(date +%s)"
+plugin monitor
+plugin stopped
+plugin starting
+plugin monitor
+did > /dev/null
+plugin started
+check "a check is continued after an array stop and start that take long" "$(did | head -1)" "check NOCORRECT 1000000"
+plugin stopping
+canceled "$(date +%s)"
+plugin stopped
+plugin starting
+plugin stopped
+check "an array that did not start leaves nothing behind but the restart" "$(find "$flash" -name '*.st*ing' -o -name '*.restart')" "$flash/parity.check.tuning.restart"
+
+array
+setting parityTuningRestart 1
+plugin monitor
+plugin stopping
+canceled "$(date +%s)"
+plugin stopped
+disk disk1 status DISK_NEW
+plugin starting
+did > /dev/null
+plugin started
+check "a check is not continued with a new disk in the array" "$(did)" "Scheduled Non-Correcting Parity-Check will not be restarted | Detected a change to the disk configuration"
+
+array
+setting parityTuningRestart 1
+outside
+plugin monitor
+plugin stopping
+canceled "$(date +%s)"
+plugin stopped; plugin starting
+did > /dev/null
+plugin started
+check "one continued outside its hours is paused, and the notification says why" "$(did | grep -i pause)" "nocheck PAUSE
+Paused: Outside Increment Window | $half"
+
+errors() { sed -i.b "s/^sbSyncErrs=.*/sbSyncErrs=\"$1\"/" "$root/var/local/emhttp/var.ini"; }  # Unraid counts from 0 again after a restart
+for later in 0 3; do
+  array
+  setting parityTuningRestart 1
+  plugin monitor
+  errors 5
+  plugin stopping
+  canceled "$(date +%s)"
+  errors 5
+  plugin stopped; plugin starting; plugin started
+  var 0 0 "$(($(date +%s) + 60))"
+  sed -i.b "s/^sbSynced=.*/sbSynced=\"$(date +%s)\"/" "$root/var/local/emhttp/var.ini"
+  errors "$later"
+  plugin monitor
+  check "5 errors before an array restart and $later after it are $((5 + later))" "$(history | cut -d'|' -f5) $(grep -o '(. errors)' "$root/notify.log")" "$((5 + later)) ($((5 + later)) errors)"
+done
 
 array
 echo "$older" > "$root/boot/config/parity-checks.log"

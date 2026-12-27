@@ -191,4 +191,31 @@ plugin monitor; did >/dev/null
 idle
 plugin array_started; plugin started
 check "after a power cut during that check, the server stays on" "$(did | grep ^shutdown)" ""
+
+array
+setting parityTuningHeat 1
+setting parityTuningRestart 1
+inside
+disk disk1 temp 42
+plugin monitor
+plugin stopping
+idle
+plugin stopped; plugin starting; plugin array_started
+did >/dev/null
+plugin started
+check "a check paused for heat is still paused after an array restart" "$(did | head -2)" "check NOCORRECT 1000000
+nocheck PAUSE"
+plugin monitor
+check "stays so while the disk is hot" "$(did)" ""
+disk disk1 temp 30
+plugin monitor
+check "and resumes when it has cooled down" "$(did)" "check resume
+Resume | Drives cooled down<br>$half"
+setting parityTuningRestart 0
+disk disk1 temp 42
+plugin monitor
+plugin stopping
+idle
+plugin stopped; plugin starting; plugin array_started
+check "a pause for heat is forgotten if the check is not continued" "$(find "$flash" -name '*.hot')" ""
 exit "$failed"
