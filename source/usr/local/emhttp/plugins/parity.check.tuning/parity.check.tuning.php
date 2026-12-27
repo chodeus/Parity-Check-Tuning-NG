@@ -257,9 +257,9 @@ switch (strtolower($command)) {
 			}
 		}
 
-		// Handle monitoring of partial checks
+		// Handle monitoring of partial checks (a cancelled one is only tidied up, further down)
 
-		if (parityTuningPartial()) {
+		if (parityTuningPartial() && (isArrayOperationActive() || $var['sbSyncExit'] != -4)) {
 			if (isArrayOperationActive()) {
 				$parityTuningSector = $parityTuningPos * 2;
 				if ($parityTuningSector < $parityTuningCfg['parityProblemEndSector']) {
