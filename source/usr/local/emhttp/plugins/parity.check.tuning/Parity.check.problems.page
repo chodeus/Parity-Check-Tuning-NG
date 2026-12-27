@@ -250,7 +250,7 @@ This can be much faster than having to run a full parity check or read check to 
 </span>
 
 :parityProblems_end_plug:
-> Select where you want the check to be ended. You can specify the start point as either a sector number or as a percentage of the size of the largest parity disk.
+> Select where you want the check to be ended. You can specify the end point as either a sector number or as a percentage of the size of the largest parity disk.
 >
 > In practice for technical reasons the check may end later than the point you specify as a check is only made once a minute to see if the end point has been reached.
 :end

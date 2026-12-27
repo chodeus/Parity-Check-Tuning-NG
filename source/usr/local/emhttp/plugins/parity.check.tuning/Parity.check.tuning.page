@@ -803,7 +803,7 @@ _(High disk temperatures can shutdown server)_:
   </select>
 
 :parity_tune_shutdown_plug:
-> If set to **Yes** then automatically start a tidy shutdown of the server if any disk in the array or pools reach the defined temperature threshold.
+> If set to **Yes** then automatically start a tidy shutdown of the server if any disk in the array reaches the defined temperature threshold, whether or not an array operation is running. Disks in pools are not checked.
 > The temperatures are checked against the thresholds set for the **Critical** disk temperature levels. If a Critical temperature has been defined for an individual drive (accessed by clicking on the drive in the Main tab) then this is the value used. If not the global setting (*<a href="Settings/DisplaySettings">Settings->Display Settings</a>) will be used.
 >
 >This option is intended to be triggered if for some reason the system's cooling system is insufficient or if it has failed in some way. The idea is that you want to do a tidy shutdown before the disks become damaged due to overheating. The shutdown that is triggered is functionally the same as would be the case of pressing the Shutdown button on the Main page of the Unraid GUI. If notifications are enabled then you are sent one to indicate that this has happened.

@@ -16,6 +16,14 @@
 - Fixed: Restarting the array no longer removes an older cancelled check from the parity history, or leaves one for the restart itself
 - Fixed: `parity.check cancel` adds one line to the parity history, as cancelled, not two with one of them as finished
 - Fixed: Crash when a scheduled resume came during a partial check
+- Fixed: The server is shut down when an array disk reaches the temperature set for it, if you have that option on. Before, it did nothing unless "Shutdown server when array operation completes" was on too
+- Fixed: "Shutdown server when array operation completes" no longer shuts it down after a check is cancelled, the array is stopped, or the server restarts from a power cut
+- Fixed: SSDs in the array are held to Unraid's temperature limits for SSDs
+- Fixed: A hot disk no longer pauses a check while the option for that is off
+- Fixed: Time spent paused for hot disks is no longer missing from the parity history
+- Fixed: No more "Resume" notification while the check stays paused outside its hours
+- Fixed: `parity.check status` says what is running
+- Fixed: An automatic check after an unclean shutdown is paused outside the increment hours, and weekly increments go by the day as well as the time
 
 ## 2026.04.24
 

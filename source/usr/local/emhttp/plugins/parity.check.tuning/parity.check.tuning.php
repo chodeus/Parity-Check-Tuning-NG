@@ -257,6 +257,19 @@ switch (strtolower($command)) {
 			}
 		}
 
+		// Merges the limits set for single drives into $disks
+		require_once "$docroot/webGui/include/CustomMerge.php";
+		$display = parse_plugin_cfg('dynamix', true)['display'];
+
+		if ($parityTuningCfg['parityTuningHeatShutdown'] && ($criticalDrives = criticalDrives($disks, $display))) {
+			$drives = listDrives($criticalDrives);
+			file_put_contents (PARITY_TUNING_CRITICAL_FILE, "$drives\n");
+			$msg = sprintf('%s: ', _('Following drives overheated')) . $drives;
+			if (isArrayOperationActive()) $msg .= '<br>' . $parityTuningDescription . parityTuningCompleted();
+			powerOff(_('Array being shutdown due to drive overheating'), $msg);
+			break;
+		}
+
 		// Handle monitoring of partial checks (a cancelled one is only tidied up, further down)
 
 		if (parityTuningPartial() && (isArrayOperationActive() || $var['sbSyncExit'] != -4)) {
@@ -322,9 +335,8 @@ switch (strtolower($command)) {
 
         // Check for disk temperature changes we are monitoring
 
-        if ((!$parityTuningCfg['parityTuningHeat']) && (! $parityTuningCfg['parityTuningHeatShutdown'])) {
+        if (!$parityTuningCfg['parityTuningHeat'] && !file_exists(PARITY_TUNING_HOT_FILE)) {
             parityTuningLoggerTesting (_('Temperature monitoring switched off'));
-            parityTuningDeleteFile (PARITY_TUNING_CRITICAL_FILE);
             break;
         }
 
@@ -335,12 +347,6 @@ switch (strtolower($command)) {
 		// We also need to allow for fact that indivdual disks
 		// can override the global settings
 
-        // Merge SMART settings
-        require_once "$docroot/webGui/include/CustomMerge.php";
-
-        $dynamixCfg = parse_ini_file('/boot/config/plugins/dynamix/dynamix.cfg', true);
-
-		$criticalDrives = array();  // drives that exceed shutdown threshold
         $hotDrives = array();       // drives that exceed pause threshold
         $warmDrives = array();      // drives that are between pause and resume thresholds
         $coolDrives = array();      // drives that are cooler than resume threshold
@@ -349,19 +355,10 @@ switch (strtolower($command)) {
         $driveCount = 0;
         $arrayCount = 0;
         $status = '';
-		$globalWarning = ($dynamixCfg['display']['hot']??45);
-		$globalCritical = ($dynamixCfg['display']['max']??55);
-		parityTuningLoggerTesting (_('global temperature limits')
-									. ': ' . _('Warning') . ': ' . 
-									($globalWarning == 0?_('disabled'):$globalWarning)
-									. ', ' . _('Critical') . ': ' . 
-									($globalCritical == 0?_('disabled'):$globalCritical));
         parityTuningLoggerTesting (_('plugin temperature settings') 
 									. ': ' . _('Pause') . ' ' .  $parityTuningCfg['parityTuningHeatHigh'] 
-									. ', ' . _('Resume') . ' ' . $parityTuningCfg['parityTuningHeatLow']
-                				   . ($parityTuningCfg['parityTuningHeatShutdown'] ? (', ' . _('Shutdown') . ' ' . $parityTuningCfg['parityTuningHeatCritical']) . ')' : ''));
+									. ', ' . _('Resume') . ' ' . $parityTuningCfg['parityTuningHeatLow']);
 		// Get configuration settings
-		$parityTuningHeatCritical = $parityTuningCfg['parityTuningHeatCritical'];
 		$parityTuningHeatHigh     = $parityTuningCfg['parityTuningHeatHigh'];
 		$parityTuningHeatLow      = $parityTuningCfg['parityTuningHeatLow'];	
 		// gather temperature information from all drives
@@ -375,27 +372,16 @@ switch (strtolower($command)) {
             // if ((!startsWith($drive['status'],'DISK_NP')) && (!$name =='flash')) {
 			if ((!startsWith($drive['status'],'DISK_NP')) && (!($name === 'flash'))) {
                 $driveCount++;
-				$driveWarning = ($drive['hotTemp'] ?? $globalWarning);
-				$driveCritical= ($drive['maxTemp'] ?? $globalCritical);
-				if (($driveWarning != $globalWarning)
-				||  ($driveCritical != $globalCritical)) {
-					parityTuningLoggerTesting (_('drive temperature limits')
-									. ': ' . _('Warning') . ': ' . 
-									($driveWarning== 0?_('disabled'):$driveWarning)
-									. ', ' . _('Critical') . ': ' . 
-									($driveCritical== 0?_('disabled'):$driveCritical));
-				}
-                $critical  = $driveCritical - $parityTuningHeatCritical;
-                $hot  = $driveWarning - $parityTuningHeatHigh;
-                $cool = $driveWarning - $parityTuningHeatLow;
-				
 				// Restrict it to checking array drives for other over-heating
 				// TODO: Revisit whether restricting it to array drives is desireable or whether
 				//		 opool drives overheating during a parity check can also pause a check.
 				//		 This could also need looking at when multiple array support available
 				//		 Would be nice to also include Unassigned Drives if possible
-				if ((startsWith($name, 'parity')) || (startsWith($name,'disk'))) {
+				if (isArrayDrive($name)) {
 					$arrayCount++;
+					list($driveWarning) = driveLimits($drive, $display);
+					$hot  = $driveWarning - $parityTuningHeatHigh;
+					$cool = $driveWarning - $parityTuningHeatLow;
 					if ($temp == "*" ) { 	// spun down
 						if ($drive['size'] > $parityTuningPos) {
 							$spinDrives[] = $name;
@@ -419,49 +405,15 @@ switch (strtolower($command)) {
 							}
 						}
 					}
-					//  Check drives for critical temperatures
-					if ($driveCritical == 0) {
-						if ($driveWarning == 0) $status = _('disabled');
-					} else {
-						if ((($temp != "*" )) && ($temp >= $critical)) {
-							parityTuningLoggerTesting(sprintf('Drive %s: %s%s appears to be critical (%s%s)', $name, tempInDisplayUnit($temp), $parityTuningTempUnit,
-							$critical, $parityTuningTempUnit));
-							$criticalDrives[$name] = $temp;
-							$status = _('critical');
-						}
-					}
 					parityTuningLoggerTesting (sprintf('%s temp=%s%s, status=%s (drive settings: hot=%s%s, cool=%s%s',$name,
 												($temp=='*')?'*':tempInDisplayUnit($temp),
 												($temp=='*')?'':$parityTuningTempUnit, $status,
 												tempInDisplayUnit($hot), $parityTuningTempUnit,
-												tempInDisplayUnit($cool), $parityTuningTempUnit)
-											   . ($parityTuningCfg['parityTuningHeatShutdown'] ? sprintf(', critical=%s%s',tempInDisplayUnit($critical), $parityTuningTempUnit) : ''). ')');
+												tempInDisplayUnit($cool), $parityTuningTempUnit) . ')');
 				}
 			}
         }  // end of for loop gathering temperature information
 
-
-        // Handle at least 1 drive reaching shutdown threshold
-		// (deemed more important than simple overheating)
-        if ($parityTuningCfg['parityTuningHeatShutdown']) {
-			if (count($criticalDrives) == 0) {
-				if (count($spinDrives) == 0) {
-					parityTuningLoggerDebug(_('No drives appear to have reached shutdown threshold'));
-				}
-			} else {
-				$drives=listDrives($criticalDrives);
-				parityTuningLogger(_("Array being shutdown due to drive overheating"));
-				file_put_contents (PARITY_TUNING_CRITICAL_FILE, "$drives\n");
-				$msg = (sprintf('%s: ',_('Following drives overheated')) . $drives);
-				if (isArrayOperationActive()) {
-					parityTuningLoggerTesting('array operation is active');
-					$msg .= '<br>' . _('Abandoned ') . $parityTuningDescription . parityTuningCompleted();
-				}
-				parityTuningShutdown ($msg);
-
-				break;
-			}
-	    }
 
 		// Handle drives being paused/resumed due to temperature
 
@@ -471,7 +423,7 @@ switch (strtolower($command)) {
         	// Check if we need to pause because at least one drive too hot
             if (count($hotDrives) == 0) {
                 parityTuningLoggerDebug (sprintf('%s',_('All array drives below temperature threshold for a Pause')));
-            } else {
+            } else if ($parityTuningCfg['parityTuningHeat']) {
                 $drives = listDrives($hotDrives);
                 file_put_contents (PARITY_TUNING_HOT_FILE, "$drives\n");
                 $msg = (sprintf('%s: ',_('Following drives overheated')) . $drives);
@@ -526,8 +478,6 @@ switch (strtolower($command)) {
 					//		}
 					//		break;
 					//	}
-						parityTuningLogger (sprintf ('%s %s %s %s',_('Resumed'),$parityTuningDescription, parityTuningCompleted(), _('Drives cooled down')));
-						sendTempNotification(opWithErrorCount(_('Resume')), _('Drives cooled down'));
 						parityTuningDeleteFile (PARITY_TUNING_HOT_FILE);
 						// Decide if we are outside an increment window
 						// so must not resume even though drives cooled
@@ -540,6 +490,8 @@ switch (strtolower($command)) {
 								break;
 							}
 						}
+						parityTuningLogger (sprintf ('%s %s %s %s',_('Resumed'),$parityTuningDescription, parityTuningCompleted(), _('Drives cooled down')));
+						sendTempNotification(opWithErrorCount(_('Resume')), _('Drives cooled down'));
 						parityTuningProgressWrite('RESUME (COOL)');
 						parityTuningResume($parityTuningCfg['parityTuningNotify']);
                 	}
@@ -711,6 +663,8 @@ switch (strtolower($command)) {
 			parityTuningLogger ("$reason\n$drives");
 		}
 		parityTuningDeleteFile(PARITY_TUNING_CRITICAL_FILE);
+		// Its pause may have been missed while the server was off
+		if ($parityTuningCfg['parityTuningFrequency'] != 1) parityTuningDeleteFile(PARITY_TUNING_INCREMENT_FILE);
 
 		if (file_exists(PARITY_TUNING_HOT_FILE) && $drives=file_get_contents(PARITY_TUNING_HOT_FILE)) {
 			$reason = _('Detected that array had been paused due to following drives getting hot');
@@ -873,7 +827,7 @@ end_started:
 					parityTuningLoggerTesting("array operation not actually Started by Unraid");
 				} else {
 					parityTuningLoggerTesting("array operation started by Unraid ($parityTuningAction)");
-					if (! $parityTuningAction = 'check') {
+					if (! startsWith($parityTuningAction, 'check')) {
 						parityTuningLoggerTesting(_("Not automatic check ($parityTuningAction)"));
 					} else {
 						parityTuningLoggerTesting("array operation appears to be automatic check");
@@ -894,7 +848,7 @@ end_started:
 								parityTuningLoggerTesting(_('... but in active period so leave running'));
 							} else{
 								parityTuningLoggerTesting(_('... outside active period so needs pausing'));
-								parityTuningPause(actionDescription(),$parityTuningCfg['parityTuningNotify']);
+								parityTuningPause(_('outside increment window'),$parityTuningCfg['parityTuningNotify']);
 								parityTuningLoggerTesting(_('Pausing automatic parity check'));
 							}
 						}
@@ -990,11 +944,9 @@ CLI_Status:
 			$msg .= _('Array not yet started');
 		} else {
 			if (isArrayOperationActive()) {
-				$msg .=  _('No array operation currently in progress');
-			}  else {
-			$msg += actionDescription($parityTuningAction)
-					. ($parityTuningPaused ? ' ' . _('PAUSED').' ': ' ')
-						. parityTuningCompleted();
+				$msg .= $parityTuningDescription . ($parityTuningPaused ? ' ' . _('PAUSED') : '') . parityTuningCompleted();
+			} else {
+				$msg .= _('No array operation currently in progress');
 			}
 		}
 		parityTuningLoggerCLI($msg);
@@ -1374,8 +1326,7 @@ function parityTuningProgressAnalyze() {
                     break;
 
              // TODO:  Decide if we really need all these types if we treat them the same (although useful for debugging)!
-			case 'RESUME (COOL)':	// should always be followed by standard RESUME so can ignore
-					break;
+			case 'RESUME (COOL)':
             case 'RESUME':
 			case 'RESUME (MANUAL)':
             case 'RESUME (RESTART)':
@@ -1392,8 +1343,7 @@ function parityTuningProgressAnalyze() {
                     break;
 				
              // TODO:  Decide if we really need all these types if we treat them the same (although useful for debugging)!
-			case 'PAUSE (HOT)':	// should always be followed by standard PAUSE so can ignore.
-					break;
+			case 'PAUSE (HOT)':
 			case 'COMPLETED':
 			case 'CANCELLED':
             case 'PAUSE':
@@ -1500,7 +1450,8 @@ END_PROGRESS_FOR_LOOP:
 	}
 	updateCronEntries();
 exit_analyze:
-	parityTuningShutdown(_('Array operation completed'));	// Shutdown server if set
+	// Not after one that was cancelled, stopped or cut off
+	if (isset($exitCode) && $exitCode == 0) parityTuningShutdown(_('Array operation completed'));
 	spacerDebugLine(false, 'PROGRESS_ANALYZE');
 }
 
@@ -1855,18 +1806,17 @@ function isActivePeriod() {
 	} else if (file_exists(PARITY_TUNING_INCREMENT_FILE)){
 		$inPeriod = 1;
 	// More complex check for other caseswith custom scheduling
+	} else if ($parityTuningCfg['parityTuningFrequency'] == 1) {	// custom: its resume has not run, or its pause has
+		$inPeriod = 0;
 	} else {
-		$resumeTime = ($parityTuningCfg['parityTuningResumeHour'] * 60) + $parityTuningCfg['parityTuningResumeMinute'];
-		$pauseTime  = ($parityTuningCfg['parityTuningPauseHour'] * 60) + $parityTuningCfg['parityTuningPauseMinute'];
-		$currentTime = (date("H") * 60) + date("i");
+		$weekly = $parityTuningCfg['parityTuningFrequency'] == 2;
+		$minutes = $weekly ? 7 * 1440 : 1440;
+		$time = function($day, $hour, $minute) use ($weekly) { return ($weekly ? $day * 1440 : 0) + $hour * 60 + $minute; };
+		$resumeTime = $time($parityTuningCfg['parityTuningResumeDay'], $parityTuningCfg['parityTuningResumeHour'], $parityTuningCfg['parityTuningResumeMinute']);
+		$pauseTime  = $time($parityTuningCfg['parityTuningPauseDay'], $parityTuningCfg['parityTuningPauseHour'], $parityTuningCfg['parityTuningPauseMinute']);
+		$currentTime = $time(date('w'), date('H'), date('i'));
 		parityTuningLoggerTesting(".. PauseTIme=$pauseTime, resumeTime=$resumeTime, currentTime=$currentTime");
-		if ($pauseTime < $resumeTime) {         
-			// Times span midnight!
-			$inPeriod = (($currentTime > $resumeTime) || ($currentTime < $pauseTime))?1:0;
-		} else {
-			// All of increment on same day
-			$inPeriod = (($currentTime >= $resumeTime) && ($currentTime < $pauseTime))?1:0;
-		}
+		$inPeriod = (($currentTime - $resumeTime + $minutes) % $minutes) < (($pauseTime - $resumeTime + $minutes) % $minutes) ? 1 : 0;
 	}
 	parityTuningLoggerTesting("isActivePeriod()=$inPeriod");
 	return $inPeriod;
@@ -2133,28 +2083,76 @@ function waitForOperation($active) {
 	}
 }
 
-//	Function to initiate a tidy (hopefully) shutdown of the server
+//	Shut the server down after an array operation, if that was asked for
 //  (as a safety check make sure option has not been uinset).
 
 //		 ~~~~~~~~~~~~~~~~~~~~	
 function parityTuningShutdown($msg) {
 //		 ~~~~~~~~~~~~~~~~~~~~
-	global $parityTuningCfg,$parityTuningTesting;
+	global $parityTuningCfg;
 	if (file_exists(PARITY_TUNING_SHUTDOWN_FILE)) {
 		parityTuningInactiveCleanup();
 		if ($parityTuningCfg['parityTuningShutdown']) {
-			sendNotification (_('Array shutdown'), $msg, 'alert');		
-			sleep (30);	// add a delay for notification to be actioned
-			parityTuningLogger (_('Starting Shutdown'));
-			if ($parityTuningTesting) {
-				parityTuningLoggerTesting (_('Shutdown not actioned as running in TESTING mode'));
-			} else {
-				exec('/sbin/shutdown -h -P now');
-			}
+			powerOff (_('Array shutdown'), $msg);
 		} else {
 			sendNotification (_('Shutdown aborted'), $msg, 'alert');
 		}
 	}
+}
+
+//		 ~~~~~~~~
+function powerOff($title, $msg) {
+//		 ~~~~~~~~
+	global $parityTuningTesting;
+	sendNotification ($title, $msg, 'alert');
+	sleep (30);	// add a delay for notification to be actioned
+	parityTuningLogger (_('Starting Shutdown'));
+	if ($parityTuningTesting) {
+		parityTuningLoggerTesting (_('Shutdown not actioned as running in TESTING mode'));
+	} else {
+		exec('/sbin/shutdown -h -P now');
+	}
+}
+
+//		 ~~~~~~~~~~~~
+function isArrayDrive($name) {
+//		 ~~~~~~~~~~~~
+	return startsWith($name, 'parity') || startsWith($name, 'disk');
+}
+
+// The [warning, critical] temperatures Unraid uses for a drive: its own, those built into an NVMe, then the display settings. 0 = no limit
+
+//		 ~~~~~~~~~~~
+function driveLimits($drive, $display) {
+//		 ~~~~~~~~~~~
+	$nvme = (($drive['transport'] ?? '') == 'nvme' && function_exists('get_nvme_info')) ? get_nvme_info($drive['device'], 'temp') : null;
+	$ssd = ($drive['rotational'] ?? 1) == 0;
+	$limits = [];
+	foreach (['hot', 'max'] as $i => $limit) {
+		$limits[$i] = 0;
+		foreach ([$drive[$limit . 'Temp'] ?? '', $nvme[$i] ?? '', $ssd ? ($display[$limit . 'ssd'] ?? '') : '', $display[$limit] ?? ''] as $value) {
+			if (is_numeric($value) && $value >= 0) {
+				$limits[$i] = $value;
+				break;
+			}
+		}
+	}
+	return $limits;
+}
+
+// Array drives at or above the shutdown temperature
+
+//		 ~~~~~~~~~~~~~~
+function criticalDrives($disks, $display) {
+//		 ~~~~~~~~~~~~~~
+	global $parityTuningCfg;
+	$critical = [];
+	foreach ($disks as $drive) {
+		if (!isArrayDrive($drive['name']) || startsWith($drive['status'], 'DISK_NP') || !is_numeric($drive['temp'])) continue;
+		list(, $limit) = driveLimits($drive, $display);
+		if ($limit > 0 && $drive['temp'] >= $limit - (int)$parityTuningCfg['parityTuningHeatCritical']) $critical[$drive['name']] = $drive['temp'];
+	}
+	return $critical;
 }
 
 // Check the stored disk information against the current assignments
@@ -2168,7 +2166,7 @@ function disksChanged() {
 	$ret = 0;
 	foreach ($disksCurrent as $drive) {
 		$name=$drive['name'];
-		if ((startsWith($name, 'parity')) || (startsWith($name,'disk'))) {
+		if (isArrayDrive($name)) {
 			if ($disksCurrent[$name]['status']  == 'DISK-NEW') {
 				parityTuningLogger($name . ': ' . _('New'));
 				$ret = -1;

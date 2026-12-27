@@ -28,9 +28,9 @@ server() {
   touch "$plugins/dynamix/include/Wrappers.php"
   cat > "$root/usr/local/emhttp/webGui/include/Helpers.php" <<'PHP'
 <?php
-function parse_plugin_cfg($plugin) {
+function parse_plugin_cfg($plugin, $sections = false) {
   $saved = PLUGINS_DIR . "/$plugin/$plugin.cfg";
-  return array_replace(parse_ini_file(__DIR__ . "/../../plugins/$plugin/default.cfg"), is_file($saved) ? parse_ini_file($saved) : []);
+  return array_replace_recursive(parse_ini_file(__DIR__ . "/../../plugins/$plugin/default.cfg", $sections), is_file($saved) ? parse_ini_file($saved, $sections) : []);
 }
 function autov($file) { echo $file; }
 function my_scale($value, &$unit) { $unit = 'MB'; return 50; }
@@ -69,9 +69,13 @@ SH
 while [ \$# -gt 0 ]; do case "\$1" in -s) s=\${2#* } ;; -d) d=\$2 ;; esac; shift 2; done
 echo "\$s | \$d" >> "$root/notify.log"
 SH
+  printf '[display]\nhot="45"\nmax="55"\nhotssd="60"\nmaxssd="70"\n' > "$plugins/dynamix/default.cfg"
+  touch "$root/usr/local/emhttp/webGui/include/CustomMerge.php"
+  mkdir "$root/sbin"
+  printf '#!/bin/bash\necho "shutdown $*" >> "%s"\n' "$root/mdcmd.log" > "$root/sbin/shutdown"
   printf '#!/bin/bash\n' > "$root/usr/local/sbin/update_cron"
   cp "$root/usr/local/sbin/update_cron" "$root/bin/logger"
-  chmod +x "$root"/usr/local/sbin/* "$root"/bin/* "$root/usr/local/emhttp/webGui/scripts/notify"
+  chmod +x "$root"/sbin/* "$root"/usr/local/sbin/* "$root"/bin/* "$root/usr/local/emhttp/webGui/scripts/notify"
 }
 var() {  # mdResync, mdResyncPos, sbSynced2; the operation began on 2026 Dec 7 at 08:00 UTC
   printf '%s\n' 'NAME="Tower"' 'mdState="STARTED"' 'mdResyncAction="check P"' 'mdResyncSize="1000000"' 'mdResyncCorr="0"' 'startMode="Normal"' \
