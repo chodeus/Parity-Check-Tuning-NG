@@ -51,7 +51,7 @@ page.window = page;
 const run = (field, event) => vm.runInContext(`(function() { ${attribute(field.tag, event) || ''} })`, page).call(field);
 Object.assign(page, {
   change(name, value) { form[name].value = value; run(form[name], 'onchange'); },
-  apply() { out.push(run(ids.Apply, 'onclick') === false ? 'not saved' : 'saved'); },
+  apply() { out.push(ids.Apply.disabled || run(ids.Apply, 'onclick') === false ? 'not saved' : 'saved'); },
   say(...words) { out.push(words.join(' ')); }, ids});
 for (const [, script] of html.matchAll(/<script\b[^>]*>([^]*?)<\/script>/gi)) vm.runInContext(script, page);
 vm.runInContext(process.argv[3], page);
@@ -110,6 +110,7 @@ check "not the same one twice" "$(increments 'form.parityTuningPauseCustom.value
 not saved"
 check "nor one that is not a crontab entry" "$(increments 'form.parityTuningPauseCustom.value = "0 7 * *"; apply()')" "$custom
 not saved"
+check "but it is once that is put right" "$(increments 'form.parityTuningPauseCustom.value = "0 7 * *"; apply(); form.parityTuningPauseCustom.value = "0 7 * * *"; apply()' | tail -1)" "saved"
 
 check "with Unraid's notifications on, those of the plugin can be switched on" "$(increments 'change("parityTuningNotify", "1"); say(form.parityTuningNotify.value)')" 1
 printf '[notify]\nsystem=""\n' > "$root/boot/config/plugins/dynamix/dynamix.cfg"
