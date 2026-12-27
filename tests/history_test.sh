@@ -388,6 +388,28 @@ check "and listed with its own end" "$(history | cut -d'|' -f2,4,8,9)" "$((ended
 check "and no trace of it is left that the next check could be taken for" "$left" ""
 
 array
+setting parityTuningRestart 1
+rebuild
+plugin monitor
+var 0 500000 1796637600; rebuild; sed -i.b 's/^sbSyncExit=.*/sbSyncExit="-4"/' "$root/var/local/emhttp/var.ini"; plugin monitor
+plugin stopping; plugin stopped; plugin starting
+var 1000 1000 0; rebuild; sed -i.b 's/^sbSynced=.*/sbSynced="1796648400"/' "$root/var/local/emhttp/var.ini"
+did > /dev/null
+plugin started
+check "a paused rebuild that Unraid began again has not finished" "$(grep check "$root/mdcmd.log" | head -2)" "nocheck
+check NOCORRECT 1000000"
+
+array
+setting parityTuningRestart 1
+plugin monitor
+plugin stopping
+var 0 0 0
+plugin starting
+did > /dev/null
+plugin started
+check "nor has a check whose server lost its power while it was stopping" "$(head -1 "$root/mdcmd.log")" "check NOCORRECT 1000000"
+
+array
 echo "$older" > "$root/boot/config/parity-checks.log"
 plugin monitor
 var 0 0 1796639400

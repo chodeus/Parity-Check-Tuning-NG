@@ -63,6 +63,7 @@ array() {
 echo "\$*" >> "$root/mdcmd.log"
 case "\$*" in
   "nocheck PAUSE") sed -i.b 's/^mdResync=.*/mdResync="0"/' "$root/var/local/emhttp/var.ini" ;;
+  nocheck) sed -i.b -e 's/^mdResync=.*/mdResync="0"/' -e 's/^mdResyncPos=.*/mdResyncPos="0"/' "$root/var/local/emhttp/var.ini" ;;
   "check "*) sed -i.b -e 's/^mdResync=.*/mdResync="1000"/' -e 's/^mdResyncPos=.*/mdResyncPos="500000"/' "$root/var/local/emhttp/var.ini" ;;
 esac
 [ "\$*" != "check correct" ] || sed -i.b 's/^mdResyncCorr=.*/mdResyncCorr="1"/' "$root/var/local/emhttp/var.ini"
