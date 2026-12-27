@@ -18,6 +18,8 @@ for args in "--version 2026.12.27a --branch beta" "--version $version" "--branch
 done
 git -C "$tmp/repo" diff --quiet || fail "a refused build changes the manifest"
 
+"$tmp/repo/pkg_build.sh" --version "$version.0261227120000" --branch beta --out "$tmp/test-build" >/dev/null || fail "pkg_build.sh refuses a test build's version"
+[ -f "$tmp/test-build/$name-$version.0261227120000.txz" ] || fail "--out is not where the package goes"
 "$tmp/repo/pkg_build.sh" --version "$version" --branch testing >/dev/null || fail "pkg_build.sh fails"
 pkg=$(cd "$tmp/repo" && echo dist/*)
 manifest() { xmllint --noent --xpath "string($1)" "$tmp/repo/$name.plg"; }

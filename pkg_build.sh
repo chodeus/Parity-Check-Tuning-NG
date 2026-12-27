@@ -1,5 +1,6 @@
 #!/bin/bash
 # Usage: pkg_build.sh --version YYYY.MM.DD[.N] --branch beta|main [--out DIR]
+# Test builds add their build time to the version: YYYY.MM.DD.N.0<time>
 # Writes <out>/parity.check.tuning-<version>.txz (dist/ by default), then sets version, md5 and the update branch in the manifest.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
@@ -14,7 +15,7 @@ while [ $# -gt 1 ]; do
   esac
   shift 2
 done
-[ $# -eq 0 ] && [[ "$version" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)?$ ]] && [[ "$branch" =~ ^[A-Za-z0-9._-]+$ ]] || {
+[ $# -eq 0 ] && [[ "$version" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)*$ ]] && [[ "$branch" =~ ^[A-Za-z0-9._-]+$ ]] || {
   echo "usage: pkg_build.sh --version YYYY.MM.DD[.N] --branch beta|main [--out DIR]" >&2
   exit 1
 }
