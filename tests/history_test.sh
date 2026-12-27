@@ -126,6 +126,19 @@ done
 
 array
 idle
+setting parityProblemStartSector 101
+plugin partial
+check "nor to a sector before the first one" "$(did)" "Partial check not started | The end point must not be before the start"
+
+array
+idle
+chmod a-w "$flash"
+plugin partial > /dev/null
+chmod u+w "$flash"
+check "nor when its range cannot be saved, as it would then run to the end of the disks" "$(did)" "Partial check not started | Its range could not be saved"
+
+array
+idle
 setting parityProblemEndSector 1500000
 plugin partial
 setting parityProblemEndSector 100
@@ -141,7 +154,7 @@ idle
 plugin partial
 did > /dev/null
 idle
-setting parityProblemStartSector 800
+setting parityProblemStartSector 800; setting parityProblemEndSector 900
 plugin partial
 check "the next one has its own range, also when the one before was cancelled just now" "$(did | head -1)" "check nocorrect 800"
 
@@ -301,12 +314,43 @@ for later in 0 3; do
   canceled "$(date +%s)"
   errors 5
   plugin stopped; plugin starting; plugin started
+  errors "$later"
+  setting parityTuningHeat 1
+  disk disk1 temp 42
+  did > /dev/null
+  plugin monitor
+  check "a pause after an array restart counts the 5 errors from before it and the $later since" "$(did | sed -n 's/ | .*//; $p')" "Pause ($((5 + later)) errors)"
+  disk disk1 temp 30
+  plugin monitor
+  : > "$root/syslog"
+  plugin pause
+  check "and is a warning" "$(grep -c 'Paused: .*(type=warning ' "$root/syslog")" 1
+  plugin resume
   var 0 0 "$(($(date +%s) + 60))"
   sed -i.b "s/^sbSynced=.*/sbSynced=\"$(date +%s)\"/" "$root/var/local/emhttp/var.ini"
   errors "$later"
+  : > "$root/notify.log"
   plugin monitor
   check "5 errors before an array restart and $later after it are $((5 + later))" "$(history | cut -d'|' -f5) $(grep -o '(. errors)' "$root/notify.log")" "$((5 + later)) ($((5 + later)) errors)"
 done
+
+# The check is nearly done when the array stops, and it finishes before the disks are stopped
+array
+setting parityTuningRestart 1
+setting parityTuningShutdown 1
+sed -i.b 's/^mdResyncCorr=.*/mdResyncCorr="1"/' "$root/var/local/emhttp/var.ini"
+plugin monitor
+plugin stopping
+ended=$(($(date +%s) + 60))
+var 0 0 "$ended"
+plugin stopped; plugin starting
+did > /dev/null
+plugin started
+check "a check that finished while the array was stopping is not continued, and the server stays on" "$(cat "$root/mdcmd.log")" ""
+check "but it is reported" "$(cut -d'|' -f1 "$root/notify.log")" "Scheduled Correcting Parity-Check finished (0 errors) "
+check "and listed with its own end" "$(history | cut -d'|' -f2,4,8,9)" "$((ended - 1796630400))|0|$((ended - 1796630400))|1"
+plugin monitor
+check "and no trace of it is left" "$(find "$flash" -name '*.restart' -o -name '*.progress' -o -name '*.shutdown' -o -name '*.scheduled')" ""
 
 array
 echo "$older" > "$root/boot/config/parity-checks.log"

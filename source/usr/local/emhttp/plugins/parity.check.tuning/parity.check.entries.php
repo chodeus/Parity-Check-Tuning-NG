@@ -62,8 +62,8 @@ require_once '/usr/local/emhttp/plugins/parity.check.tuning/parity.check.tuning.
 		foreach ($results as $line) {
 			if (! strpos($line,'TESTING')) {
 				echo "<tr><td>".htmlspecialchars($line, ENT_QUOTES | ENT_SUBSTITUTE)."</td></tr>";
+				$entryCount++;
 			}
-			$entryCount++;
 		}
 	}
 	if ($entryCount == 0) {

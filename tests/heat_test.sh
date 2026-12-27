@@ -249,4 +249,35 @@ plugin stopped
 touch -t 202601010000 "$flash/parity.check.tuning.hot"
 plugin starting; plugin array_started; plugin started
 check "the time with the server off is not one that the disks were too warm" "$(find "$flash" -name '*.hot' -mmin -1)" "$flash/parity.check.tuning.hot"
+
+array
+setting parityTuningHeat 1
+inside
+disk disk1 temp 42; plugin monitor
+did > /dev/null
+disk disk1 temp 255
+plugin monitor
+check "a hot disk with a reading that Unraid ignores does not count as cool" "$(did)" ""
+touch -t 202601010000 "$flash/parity.check.tuning.hot"
+plugin monitor
+check "but it does not hold the check for ever" "$(did | head -1)" "check resume"
+
+array
+setting parityTuningHeat 1
+inside
+disk disk1 temp 42; plugin monitor
+did > /dev/null
+disk disk1 temp '*'
+plugin monitor
+check "nor does one that is spun down hold it" "$(did | head -1)" "check resume"
+
+array
+setting parityTuningHeat 1
+inside
+disk disk1 temp 42; plugin monitor
+did > /dev/null
+disk disk1 temp 30
+disk parity temp 255
+plugin monitor
+check "nor does such a reading if another disk was the hot one" "$(did | head -1)" "check resume"
 exit "$failed"

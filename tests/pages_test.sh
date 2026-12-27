@@ -87,7 +87,7 @@ foreach (array_slice($argv, 1) as $file) {
 }
 PHP
 check "Unraid can find the translation of every text" "$(php "$root/keys.php" "$source"/*.php "$source"/*.page)" ""
-check "and none in a notification changes with what it is about" "$(grep -hE 'Notification.*_\("[^"]*\$' "$source"/*.php)" ""
+check "and none changes with what it is about" "$(grep -hE "[^a-z]_\((\"[^\"]*\\$|'[^']*' ?\.)" "$source"/*.php)" ""
 
 hours 3 3
 check "the same time every day is refused" "$(increments 'apply()')" "$same
@@ -139,6 +139,10 @@ setting parityProblemType percent; setting parityProblemStartPercent 50.0; setti
 check "the method is the one last used" "$(problems 'say(form.parityProblemType.value, ids.parityProblemSectorStart.style.display)')" "percent none"
 check "percentages are those of the disk that is there now" "$(problems 'apply(); say(form.parityProblemStartSector.value, form.parityProblemEndSector.value)')" "saved
 1000000 1200000"
+check "a start between two tenths of a percent is rounded down, and an end up" "$(problems 'change("parityProblemStartPercent", "50.09"); change("parityProblemEndPercent", "59.91"); say(form.parityProblemStartPercent.value, form.parityProblemEndPercent.value)')" "50.0 60.0"
+check "the same ones from sectors" "$(problems 'form.parityProblemType.value = "sector"; change("parityProblemEndSector", "1198100"); change("parityProblemStartSector", "1001900"); say(form.parityProblemStartPercent.value, form.parityProblemEndPercent.value)')" "50.0 60.0"
+check "and whole tenths stay, up to both ends of the disk" "$(problems 'change("parityProblemStartPercent", "0"); change("parityProblemEndPercent", "100"); say(form.parityProblemStartPercent.value, form.parityProblemEndPercent.value); change("parityProblemStartPercent", "16.1"); change("parityProblemEndPercent", "32.3"); say(form.parityProblemStartPercent.value, form.parityProblemEndPercent.value)')" "0.0 100.0
+16.1 32.3"
 check "and have to be numbers too" "$(problems 'form.parityProblemEndPercent.value = ""; apply()')" "$invalid"
 check "one that is not is emptied" "$(problems 'change("parityProblemEndPercent", "half"); say("[" + form.parityProblemEndPercent.value + "]")' | tail -1)" "[]"
 check "and so is the percentage of such a sector" "$(problems 'form.parityProblemType.value = "sector"; change("parityProblemEndSector", "7,000"); say(form.parityProblemEndSector.value, "[" + form.parityProblemEndPercent.value + "]")' | tail -1)" "7,000 []"

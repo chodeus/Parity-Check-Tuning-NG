@@ -119,9 +119,14 @@ function checkStartEnd(form) {
     return true;
 }
 
+// A percentage has one decimal: the start is rounded down and the end up, so that what was asked for is checked
+
+function startPercent(v) { return Math.max(0, v - 0.049).toFixed(1); }
+
+function endPercent(v) { return (v + 0.049).toFixed(1); }
+
 function changeProblemStartSector(form) {
-    var v = form.parityProblemStartSector.value / totalSectors * 100;
-    updateIfChanged(form.parityProblemStartPercent, v.toFixed(1));
+    updateIfChanged(form.parityProblemStartPercent, startPercent(form.parityProblemStartSector.value / totalSectors * 100));
     checkStartEnd(form);
 
 }
@@ -132,21 +137,18 @@ function updateIfChanged(fld, newVal) {
 }
 
 function changeProblemStartPercent(form) {
-    var v1 = ((parseFloat(form.parityProblemStartPercent.value)) + 0.049).toFixed(1);
-    updateIfChanged (form.parityProblemStartPercent, v1);
+    updateIfChanged (form.parityProblemStartPercent, startPercent(parseFloat(form.parityProblemStartPercent.value)));
     checkStartEnd(form);
 }
 
 
 function changeProblemEndSector(form) {
-    var v = form.parityProblemEndSector.value / totalSectors * 100;
-    updateIfChanged (form.parityProblemEndPercent, v.toFixed(1));
+    updateIfChanged (form.parityProblemEndPercent, endPercent(form.parityProblemEndSector.value / totalSectors * 100));
     checkStartEnd(form);
 }
 
 function changeProblemEndPercent(form) {
-    var v1 = ((parseFloat(form.parityProblemEndPercent.value)) + 0.049).toFixed(1); 
-    updateIfChanged (form.parityProblemEndPercent, v1);
+    updateIfChanged (form.parityProblemEndPercent, endPercent(parseFloat(form.parityProblemEndPercent.value)));
     checkStartEnd(form);
 }
 
