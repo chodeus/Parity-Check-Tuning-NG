@@ -81,11 +81,12 @@ check "parity.check cancel adds one line, with Unraid's date and result" "$(hist
 ${ours/|0|0|/|-4|0|}"
 check "and one notification says it was canceled" "$(grep -c 'Parity-Check canceled' "$root/notify.log") $(grep -c 'finished' "$root/notify.log")" "1 0"
 
-# A partial check: the plugin starts it for the Parity Problem Assistant, and it is not listed in the history
+# A partial check: the plugin starts it for the Parity Problems Assistant, and it is not listed in the history
 partial_ends() {  # $1 = Unraid's result, 0 for the end of the disks, -4 for a cancel on the Main page
   array
   echo "$older" > "$root/boot/config/parity-checks.log"
   rm "$flash/parity.check.tuning.scheduled"
+  idle
   plugin partial
   : > "$root/notify.log"
   if [ "$1" = -4 ]; then plugin mdcmd bash nocheck cancel; canceled 1796639400; else var 0 0 1796639400; fi
@@ -98,6 +99,9 @@ partial_ends 0
 plugin monitor
 check "one that runs to the end of the disks is reported once" "$(cut -d'|' -f1 "$root/notify.log")" "Completed partial check (Non-Correcting) "
 check "and the plugin does not add it to the history" "$(history)" "$older"
+array
+plugin partial
+check "none is started while another check runs, and that one is left alone" "$(did) $(find "$flash" -name '*.partial')" " "
 
 restarted() {  # the array is stopped during the check and started again; with "listed", Unraid adds the cancelled check meanwhile
   array

@@ -126,11 +126,6 @@ switch (strtolower($command)) {
 	//--------------------------------- PHP triggered ----------------------------
 	//						Options triggered by PHP of shell scripts
 	
-	case 'defaults':
-		// reset user configuration to the defaults issued with plugin
-		@copy (PARITY_TUNING_DEFAULTS_FILE,PARITY_TUNING_CFG_FILE);
-		parityTuningLogger(_('Settings reset to default values'));
-		// FALLTHRU
 	case 'config':
 		parityTuningLogger (sprintf( _('Versions: Unraid %s, Plugin %s'),$parityTuningUnraidVersion,substr($parityTuningVersion,0,-1)));
 		parityTuningLogger(_('Configuration'));
@@ -255,7 +250,7 @@ switch (strtolower($command)) {
 				break;
 			} else {
 				// This condition should never happen if things are working as expected
-				parityTuningLogger (_('Inconsisten state information - Restart requested but no progress file'));
+				parityTuningLogger (_('Inconsistent state information - Restart requested but no progress file'));
 				loadVars(30);			// Just in case STARTING is still running
 				parityTuningDeleteFile(PARITY_TUNING_RESTART_FILE);	// Tidy up
 			}
@@ -605,6 +600,11 @@ switch (strtolower($command)) {
 	// Set up partial array parity checks for Parity Problems Assistant mode
 	
     case 'partial':
+		// The page can be older than a check that was started meanwhile, which the end sector would then stop
+		if (!$parityTuningStarted || $parityTuningNoParity || isArrayOperationActive()) {
+			parityTuningLogger(_('Partial check not started as the array is not ready for one'));
+			break;
+		}
 		createMarkerFile(PARITY_TUNING_PARTIAL_FILE);	// Create file to indicate partial check
 		// TODO:  Consider accepting parameters to specify start and end (sector and/or %)
 		parityTuningLoggerTesting('sectors '
@@ -1534,7 +1534,7 @@ function sendNotification($msg, $desc = '', $type='normal', $link='/Settings/Sch
     	parityTuningLogger (_('... but suppressed as system notifications do not appear to be enabled'));
     } else {
         $cmd = $docroot. '/webGui/scripts/notify'
-        	 . ' -e ' . (escapeshellarg(parityTuningPartial() ? "Parity Problem Assistant" : "Parity Check Tuning NG"))
+        	 . ' -e ' . (escapeshellarg(parityTuningPartial() ? "Parity Problems Assistant" : "Parity Check Tuning NG"))
         	 . ' -i ' . escapeshellarg($type)
 	    	 . ($link == '' ? '' : ' -l ' . escapeshellarg($link))
 	    	 . ' -s ' . escapeshellarg('[' . $parityTuningServer . "] $msg")

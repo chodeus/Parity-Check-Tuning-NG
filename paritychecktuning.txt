@@ -21,7 +21,6 @@ Click to show Array Operations history=
 Data Rebuild=
 Debug=
 Disk Clear=
-Docker containers to be paused=
 Donate to plugin author=DONATE
 Drives been above resume temperature threshold for %s minutes=
 entry in %s format=
@@ -34,7 +33,6 @@ Increment resume time=
 Mover no longer running=
 No longer set to pause for mover or a backup=
 Mover running=
-Need to check temperatures of spundown drives=
 No array operation in progress=
 No parity check entries found in syslog=
 Outside times for increments so not resuming=
@@ -47,14 +45,11 @@ Pause an array operation at=
 Pause and Resume array operations if disks overheat=
 Pause array operations while appdata backup or restore running=
 Pause array operations while mover running=
-Pause Docker Containers while array operations running=
 Read Check=
 Requires Unraid 6103 or later=Requires Unraid 6.10.3 or later
 Resume an array operation at=
 Resume array operations on next array start=
-Resume running Array operations on next array start=
 scheduled=
-section of the Unraid OS Manual in the online documentation to get guidance on resolving this=
 Send notifications for mover running=
 Send notifications for mover or backup running=
 Send notifications for Pause or Resume of increments=
@@ -71,26 +66,18 @@ System crashed=
 Flash only=
 Unable to stop array=
 unknown=
-Troubleshooting=
 Use increments for Clear operations=
 Use increments for Parity Sync or Data Rebuild operations=
-Unscheduled=
 Use increments for %s %s=
 ; First %s is type (e.g. manual, automatic)
 ; Second %s is operation type (e.g Parity-Check, Parity-Sync)
-Use increments for Clear operations=
-Use increments for Parity Sync or Data Rebuild operations=
 Version=
 Waiting=
-
 
 ; Swal warnings for the Parity Check Tuning NG settings page
 ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ; (these are popups from the plugin's settings web page as a result of field validation)
 ; (translation optional - but probably wanted)
-
-Incompatible options=
-The Unraid Cumulative parity check setting must be set to No if you want to use the Parity Check Tuning NG plugin to run Array operations in increments=
 
 This might affect array integrity=
 Pausing an operation that is building parity or rebuilding a failed disk has a level of risk as your array is not back in a protected state until this operation completes successfully=
@@ -106,9 +93,6 @@ Click on the crontab link to get more details on valid formats=
 
 Pause and Resume times=
 The Pause and Resume times cannot be identical=
-The Pause and Resume custom times cannot be identical=
-The Pause and Resume times would give an increment length of more than 12 hours which is unusual=
-Are you sure you these are the right way around=
 
 Notifications not enabled=
 Before you can set this option to Yes you must first have enabled system notifications=
@@ -140,8 +124,6 @@ Logging to the flash drive can cause a lot additional writes thus potentially sh
 Do not leave this active if you are not interested in this information=
 At the moment there is no mechanism to stop this file from growing forever so it is up to you to manage this manually=
 
-
-
 ; Parity Problems Assistant page
 ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ; (should be translated)
@@ -151,17 +133,14 @@ Array must be started to use this assistant=
 Click to show Parity check entries from syslog=
 End point for check=
 Method used to specify start and stop points=
-Only read checks can be performed=
 Partial=
 percent=
 Percentage=
 sector=
 Sector Numbers=
 Show Sector Numbers=
-Start Check=
 Start point for check=
 Write Corrections to Parity=
-
 
 ; Swal warnings for Parity Problems Assistant page
 ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~-
@@ -169,44 +148,31 @@ Write Corrections to Parity=
 ; (translation optional - but probably wanted)
 
 End point too small=
-The end point must be larger than the start=
 
 End point too large=
 The end point has been set to more than the size of the disk=
-
 
 ; Notifications
 ; ~~~~~~~~~~~~~
 ; (should be translated)
 
-aborted due to Unclean shutdown=
-array stopping so progress will be lost=
 ; The type of array operation (parity check, clear, rebuild) will be appended to the following text
-Automatic Unraid=
 Average Speed=
 completed=
-Correcting Parity Check=
 detected=
 Drives cooled down=
 errors=
 finished=
 Increments=
-NonCorrecting Parity Check=Non-Correcting Parity Check
 normal=
 Pause=
 Paused=
 Resume=
 Resumed=
 Runtime=
-Scheduled pause=
 ; The next three are used to construct the notification message pointing to 
 ; Troubleshooting in online manual after an Unclean shutdown
-See=
-Troubleshooting=
-section of the Unraid OS Manual in the online documentation to get guidance on resolving this=
 Unclean shutdown detected=
-warning=
-will be started=
 
 ; PHP file messages
 ; ~~~~~~~~~~~~~~~~~
@@ -220,22 +186,14 @@ Cancel a running parity check=
 Command Line was=
 Correcting=
 Detected a change to the disk configuration=
-Drives cooled down=
 Elapsed Time=
 ERROR=
 Following drives overheated=
-IMPORTANT=
-Increments=
-Manually Paused=
-Manually Resumed=
 Non-Correcting=
 Pause a running array operation=
 Resume a paused array operation=
-Sent notification=
 Show the status of a running parity check=
-Shutdown=
 Shutdown aborted=
-Start a correcting parity check=
 Start a correcting parity check=
 Start a parity check with scheduled settings=
 Starting Shutdown=
@@ -244,17 +202,12 @@ Unrecognized option=
 Usage=
 where action is one of=
 
-
-
 ; Syslog messages (with debug logging disabled)
 ; ~~~~~~~~~~~~~~~
 ; (translation optional)
 
 %s Cancelled=
-Array not started so no action taken=
-as drives now cooled down=
 Cancel automatically started array operation=
-Following drives overheated=
 Only able to start a Read-Check due to number of disabled drives=
 to get ready for restart=
 
@@ -270,39 +223,27 @@ Array operation paused but drives not cooled enough to resume=
 Array operation paused but not for temperature related reason=
 Array stopping=
 Array stopping while %s was in progress %s=
-but no action currently taken on started event=
-but no parity check was in progress when array stopped=
 Cancel request=
 Configuration=
 cool=
 Created cron entry for scheduled pause and resume=created cron entry for scheduled pause (%s) and resume (%s)=
 Created cron entry for %s interval monitoring=
-Detected that array has not yet been started=
-Detected that array has just been started=
 detected that mdcmd had been called from %s with command %s=
-ERROR=
 hot=
 idle=
-Loading progress file %s=
 No action specified=
 already paused=
 No array operation currently in progress=
-No cron events for this plugin are needed=
-No drives appear to have reached shutdown threshold=
 Array not yet started so nothing to pause=
 Array not yet started so nothing to resume=
 Not allowed as %s already running=
 Option not currently recognized=
 outside increment window=
-Parity check appears to be paused=
-Parity Check was in progress when array stopped at %s=
 Pause ignored as a partial check is in progress=
 Pause ignored as a restart is pending=
 Pause ignored as no array operation is in progress=
-Pause of=
 PAUSED=
 Pause request=
-Removed existing state file %s=
 Restart pending=
 Resume ignored as a partial check is in progress=
 Resume ignored as a restart is pending=
@@ -310,29 +251,18 @@ Resume ignored as no array operation is in progress=
 Resume ignored as the disks are too hot=
 Resume request=
 Resume waits until mover or the backup has ended=
-scheduled pause and resume=
-so no further action to take=
 Temperature monitoring switched off=
-Unraid version %s is too old to support restart=
-Unscheduled array operation in progress=
 Updated cron settings are in %s=
 using scheduled mode of %s=
 Versions Unraid %s, Plugin %s=Versions: Unraid %s, Plugin %s
 warm=
 will not be restarted=
-with all array drives below temperature threshold for a Pause=
 
 ; Syslog messages (with testing logging enabled)
 ; ~~~~~~~~~~~~~~~
 ; (almost certainly not worth translating these as they are mainly of use to the plugin developer)
 
-analyze previous progress before starting new one=
-Array not started so no action taken=
-Drive %s%s appears to be critical=
-Plugin temperature settings=
-shutdown %s=
 Shutdown not actioned as running in TESTING mode=
-updated cron settings are in %s=
 
 ; PART 2 - TEXT Blocks and HELP text
 
@@ -340,8 +270,92 @@ updated cron settings are in %s=
 ; ~~~~~~~~~~~~~~~~~~~~~~~~~~
 ; These could perhaps be left in English to keep translation task easier)
 
+; Other texts
+; ~~~~~~~~~~~
+
+Disk Utilities=
+No Parity disk present=
+paused=
+Start or end point missing=
+Both points must be numbers=
+The end point must not be before the start=
+The Unraid Cumulative Parity Check setting must be set to No if you want to use the Parity Check Tuning NG plugin to run Array operations in increments=
+With these times array operations can run for more than half of the time=
+Are you sure these are the right way around=
+Parity Operation History=
+Testing=
+Errors=
+check P=
+Parity-Sync=
+Data-Rebuild=
+Parity-Check=
+Read-Check=
+Automatic=
+Scheduled=
+Disk-Clear=
+Canceled=
+No parity check history present=
+not a parity check so always treat it as an automatic operation=
+appears to be marked as scheduled parity check=
+appears to be marked as automatic parity check=
+appears to be manual parity check=
+appears to be partial parity check=
+trigger unknown - assume manual=
+no action taken as appears restart outstanding=
+Restart requested - but appears to not be happening=
+Inconsistent state information - Restart requested but no progress file=
+Completed partial check=
+no array operation in progress=
+appears there is a running array operation but no Progress file yet created=
+Manually paused=
+Manually resumed=
+plugin temperature settings=
+past size=
+All array drives below temperature threshold for a Pause=
+Array operation paused with some drives still too hot to resume=
+Array operation paused with drives cooled down, but mover or a backup is running=
+Partial check not started as the array is not ready for one=
+Array is being started=
+Detected shutdown that was due to following drives reaching critical temperature=
+Detected that array had been paused due to following drives getting hot=
+Array has just been started=
+Something wrong progress information present without disks file present=
+Something wrong restart information present without progress present=
+No restart information present=
+operation was paused when reboot initiated so pause it immediately=
+Outside time slot for running operation type=
+Restart will not be attempted=
+does not appear to be an unclean shutdown=
+appears to be an unclean shutdown=
+No parity present, so no automatic parity check=
+Automatic parity check pause not configured=
+Pausing Automatic parity check configured=
+but in active period so leave running=
+outside active period so needs pausing=
+Pausing automatic parity check=
+No array operation in progress and no restart information saved=
+No array operation in progress but restart information saved=
+Array stopping Restart will be attempted on next array start=
+Started=
+Only able to start a Read-Check as no parity drive present=
+action=
+Start a non-correcting parity check=
+Start the array=
+Stop the array=
+exit code=
+%s %s %d %s=
+%s %s, %s %s, %s %d, %s %s=
+Send notification=
+but suppressed as system notifications do not appear to be enabled=
+using=
+but suppressed as notifications do not appear to be enabled for pauseresume=
+Sectors=
+Range=
+No action outstanding=
+Changed=
+
 :parity_tune_explain_plug:
-> This plugin does not initate array operations - instead it modifies/enhances the behaviour once the array operation has started.
+> This plugin does not initiate array operations - instead it modifies/enhances the behaviour once the array operation has started.
 >
 > The main purpose of this plugin is to allow you to limit array operations such as parity checks to running at times that will not inconvenience you.  You can specify individually whether increments should be used for each major type of array operation.
 >
@@ -360,7 +374,7 @@ updated cron settings are in %s=
 >
 >**NOTES:** 
 >* The standard Unraid behaviour if the array is stopped while an array operation is incomplete is that the progress so far is lost and it can only be restarted from the beginning.  You can avoid this if you set the plugin option to resume array operations on next array start.
->* If you have no parity disk or if the number of failed drives equals the number of disabled drives then a **Read Check** is carried out rather than a **Parity Check** to ensure that all the remaining drive can be read without error.
+>* If you have no parity disk or if as many drives are disabled as you have parity drives then a **Read Check** is carried out rather than a **Parity Check** to ensure that all the remaining drives can be read without error.
 :end
 
 :parity_tune_increments_plug:
@@ -368,13 +382,13 @@ updated cron settings are in %s=
 >
 >Setting this option to **Yes** specifies that checks should be run in increments spread over several days.  Note that if you want to use the plugin to handle the array operation increments then you must **not** set the Cumulative Parity Check option to **Yes** in the standard Unraid Parity Check settings.
 >
->If you have set this to **No** then you get the default system behaviour of checks running without a break to completion unless you manually stop/pause/cancel them.  
+>If you have set this to **No** then you get the default system behavior of checks running without a break to completion unless you manually stop/pause/cancel them.  
 :end
 
 :parity_tune_manual_plug:
-> Manual Checks are those that you have initiated via the **Check** button the Main tab.
+> Manual Checks are those that you have initiated via the **Check** button on the Main tab.
 >
-> Set this to **Yes** if you want checks that are started manually also be run in increments?
+> Set this to **Yes** if you want checks that are started manually to also be run in increments.
 >
 > It is quite likely that you will want such a check to run to completion without interruption and if so leave this option set to **No**.
 > With this option set to **Yes** then if you manually start a check from the Main page and then manually Pause the check, this will result in the check being run in increments between the scheduled times until the check completes.
@@ -383,20 +397,19 @@ updated cron settings are in %s=
 :parity_tune_automatic_plug:
 > Automatic Checks are those that are initiated automatically by Unraid after an unclean shutdown.
 >
-> if the Unraid system is not shutdown cleanly then the next time the array is started Unraid will automatically start a check. This can happen for a wide variety of reasons ranging from power loss; hardware issues; and software issues. The automatic check is run because if there are any parity errors this can compromise the ability to recover from an array drive failure at a later date so you want to get back to having valid parity as soon as is practical.
+> If the Unraid system is not shutdown cleanly then the next time the array is started Unraid will automatically start a check. This can happen for a wide variety of reasons ranging from power loss; hardware issues; and software issues. The automatic check is run because if there are any parity errors this can compromise the ability to recover from an array drive failure at a later date so you want to get back to having valid parity as soon as is practical.
 > 
-> If this option is set to **Yes** then the check will always be allowed to run for a few minutes (as any errors after an unclean shutdown are most likely to be at the start of the disks as they were not unmounted cleanly.  Then if outside the time specified for running increments the check is put into a paused state. The  remainder of the check subsequently runs in increments according to the time slots specified for running increments.
+> If this option is set to **Yes** then the check is allowed to run until the array has fully started (any errors after an unclean shutdown are most likely to be at the start of the disks as they were not unmounted cleanly).  Then if outside the time specified for running increments the check is put into a paused state. The remainder of the check subsequently runs in increments according to the time slots specified for running increments.
 :end
 
 :parity_tune_allops_plug:
-> These are array the operations that involve building new parity or rebuilding a failed disk.
+> These are the array operations that involve building new parity or rebuilding a failed disk.
 >
->This type of check will only be run if there is potentially some issue with your array and action is being taken to get it back into a protected state.
+>This type of check will typically only be run if there is potentially some issue with your array and action is being taken to get it back into a protected state.
 >
 >**IMPORTANT**: Until this operation completes your array is not fully protected so it is assumed that most people will want this option left at **No**.
 > Do not select **Yes** unless you are absolutely certain that is what you want.
 :end
-
 
 :parity_tune_clear_plug:
 > A disk Clear operation occurs when you add a new drive (that has not been pre-cleared using the Pre-Clear plugin) to an array that is parity protected. The Clear process writes zeroes to every sector on the new disk so that it can be added to the array without affecting the existing parity. Until the Clear operation has completed you are not able to format the disk in Unraid and start using it for storing data.
@@ -422,7 +435,7 @@ updated cron settings are in %s=
 
 :parity_tune_pause_plug:
 > The time at which a running parity check should be paused. Typically, this would be set to be a time when you want other activity to not be affected by a running parity check.
->If no parity check is actively running when this time comes around then no action will be.
+>If no parity check is actively running when this time comes around then no action will be taken.
 >
 >Normally you want to make sure that this time is set to be after the time that you schedule regular parity checks to run. The first increment will then be from when the regular parity check is scheduled to start up to the time you have specified for the increment to end.
 >
@@ -438,13 +451,13 @@ updated cron settings are in %s=
 >
 >If you would rather not get such notifications then leave this option set to **No**.
 >
->Notifications that are deemed to be just informative are sent as a **Normal** (green) category message to the targets specified under *<a href="Settings/Notifications">Settings->Notification Settings</a>*, although more important ones will use the **Warning** (orange) or *Error** (red) type notifications where it seems appropriate.
+>Notifications that are deemed to be just informative are sent as a **Normal** (green) category message to the targets specified under *<a href="Settings/Notifications">Settings->Notification Settings</a>*, although more important ones will use the **Warning** (orange) or **Error** (red) type notifications where it seems appropriate.
 :end
 
 :parity_tune_restart_plug:
 > Unraid will normally abandon a parity check if the system is shutdown, rebooted, or the array is stopped (with the only option being to restart the parity check from the beginning).  
 > Other array operations will be restarted from the beginning.
-> Setting this option allows parity checks to be restarted by this plugin from the point they had reached
+> Setting this option allows array operations to be restarted by this plugin from the point they had reached
 > as long as the following criteria are met:  
 >* The array was shutdown tidily  
 >* The user must not have made any changes to the array configuration.
@@ -453,23 +466,24 @@ updated cron settings are in %s=
 >
 >**NOTES:**  
 >* If the array operation was within the time set for a scheduled increment to be running then on restarting the array operation it will be set to be paused if now outside the time set for running increments.  
->* If the array operation was manually paused then the restarted array operation will also be paused  
+>* If the array operation was manually paused then the restarted array operation will also be paused.
+>
 :end
 
 :parity_tune_mover_plug:
->Pause an array operation (Parity Check, Parity-Sync/Disk Rebuild, disk Clear) if mover is running. An array operation being run in parallel to mover adversely affects the performance due to contention on the disk drives so it is more efficient to not have them running at the same time.
-> 
+>Pause an array operation (Parity Check, Read-Check, Parity-Sync, Disk Rebuild, Disk Clear) if mover is running. An array operation being run in parallel to mover adversely affects the performance due to contention on the disk drives so it is more efficient to not have them running at the same time.
+>
 > This setting takes effect even if you are not using any of the options to run an array operation in increments.
 > 
 > If you are running the array operation type in increments then the resume will only happen after mover finishes if you are still within the time windows for the increment.
 :end
 
 :parity_tune_backup_plug:
->Pause an array operation (Parity Check, Read-Check, Parity-Sync,. Disk Rebuild, Disk Clear) if the CA Appdata or Appdata Backup plugins are running a backup or restore of docker container data.  An array operation being run in parallel to the backup or restore adversely affects the performance due to contention on the disk drives so it is more efficient to not have them running at the same time.
-> 
+>Pause an array operation (Parity Check, Read-Check, Parity-Sync, Disk Rebuild, Disk Clear) if the CA Appdata or Appdata Backup plugins are running a backup or restore of docker container data.  An array operation being run in parallel to the backup or restore adversely affects the performance due to contention on the disk drives so it is more efficient to not have them running at the same time.
+>
 > This setting takes effect even if you are not using any of the options to run an array operation in increments.
-> 
->If you are running the array operation type in increments then the resume will only happen after the backup or restore finishes if you are still within the time windows for the increment.
+>
+> If you are running the array operation type in increments then the resume will only happen after the backup or restore finishes if you are still within the time windows for the increment.
 :end
 
 :parity_tune_background_plug:
@@ -488,7 +502,7 @@ updated cron settings are in %s=
 :end
 
 :parity_tune_hot_plug:
-> Pause an array operation(Parity Check, Parity-Sync/Disk Rebuild, disk Clear)if the disk temperatures exceeds the limits you have set. 
+>Pause an array operation (Parity Check, Parity-Sync/Disk Rebuild, Disk Clear) if the disk temperatures exceed the limits you have set. 
 >
 >The temperatures are checked against the thresholds set for the Warning disk temperature levels. If a threshold has been defined for an individual drive (accessed by clicking on the drive in the Main tab) then this is the value used. If not the global setting (set via *Settings->Display Settings*) will be used. It is assumed that normally you would want the array operation to be paused before the value set at the Unraid level as the Warning Threshold.
 >
@@ -498,23 +512,19 @@ updated cron settings are in %s=
 :end
 
 :parity_tune_warn_plug:
-> This value indicates how close to the value set for the Warning Disk Temperature Threshold a disks temperature is allowed to reach before a **pause** of a running array operation is triggered. If an explicit threshold has been defined for an individual drive then this is the value used. If not the global setting will be used.
+> This value indicates how close to the value set for the Warning Disk Temperature Threshold the temperature of a disk is allowed to reach before a **pause** of a running array operation is triggered. If an explicit threshold has been defined for an individual drive then this is the value used. If not the global setting will be used.
 >
 > You normally want a small positive value to trigger the pause before Unraid gets around to sending you a notification that the temperature warning threshold has been reached for a disk.
->
-> As an example if the Warning threshold for a drive is 50C then setting a pause value of 5 would cause the plugin to pause the operation if that drive reached 45C (50-5).
->
->If there is no active array operation then no action will be taken even if disk temperatures exceed the specified threshold.
 >
 > If there is no running array operation then no action will be taken.
 :end
 
 :parity_tune_low_plug:
-> This value indicates how much below the Warning temperature threshold of a drive must reach before a **resume** of an array operation is considered. If using increments has been set for the type of operation being performed then the time must be within the increments window or the resume will be deferred until that window is reached.
+> This value indicates how far below its Warning temperature threshold a drive must get before a **resume** of an array operation is considered. If using increments has been set for the type of operation being performed then the time must be within the increments window or the resume will be deferred until that window is reached.
 >
 >You need to get a good balance between array operations being resumed too soon (and thus quickly reaching the level to initiate another pause) and wasting a lot of time.
 >
->If a disk ever gets spun down the temperature is not readily available so it will be assumed that this criteria has been met
+>If a disk ever gets spun down the temperature is not readily available so it will be assumed that this criterion has been met.
 >
 >If there is no paused array operation then no action will be taken. 
 :end
@@ -525,7 +535,7 @@ updated cron settings are in %s=
 
 :parity_tune_shutdown_plug:
 > If set to **Yes** then automatically start a tidy shutdown of the server if any disk in the array reaches the defined temperature threshold, whether or not an array operation is running. Disks in pools are not checked.
-> The temperatures are checked against the thresholds set for the **Critical** disk temperature levels. If a Critical temperature has been defined for an individual drive (accessed by clicking on the drive in the Main tab) then this is the value used. If not the global setting (*<a href="Settings/DisplaySettings">Settings->Display Settings</a>) will be used.
+> The temperatures are checked against the thresholds set for the **Critical** disk temperature levels. If a Critical temperature has been defined for an individual drive (accessed by clicking on the drive in the Main tab) then this is the value used. If not the global setting (*<a href="Settings/DisplaySettings">Settings->Display Settings</a>*) will be used.
 >
 >This option is intended to be triggered if for some reason the system's cooling system is insufficient or if it has failed in some way. The idea is that you want to do a tidy shutdown before the disks become damaged due to overheating. The shutdown that is triggered is functionally the same as would be the case of pressing the Shutdown button on the Main page of the Unraid GUI. If notifications are enabled then you are sent one to indicate that this has happened.
 >
@@ -533,12 +543,12 @@ updated cron settings are in %s=
 >
 >**CAUTION:** If the array is stopped while an array operation is incomplete then the default Unraid behaviour is that progress so far is lost and it can only be restarted from the beginning.  
 >
->If you have enabled the restart option in this plugin *and* the shutdown is a tidy shutdown) then an attempt will made to restart the array operation from the point it had previously reached.
+>If you have enabled the restart option in this plugin *and* the shutdown is a tidy one then an attempt will be made to restart the array operation from the point it had previously reached.
 :end
 
 :parity_tune_critical_plug:
-> This value indicates how close to the value set for the Critical Disk Temperature Threshold the temperature is of a disk is allowed to reach before a shutdown of the server is triggered.
-> You may want a small positive value to trigger the pause before Unraid gets around to sending you a notification that the temperature critical threshold has been reached for a disk.
+> This value indicates how close to the value set for the Critical Disk Temperature Threshold the temperature of a disk is allowed to reach before a shutdown of the server is triggered.
+> You may want a small positive value to trigger the shutdown before Unraid gets around to sending you a notification that the critical temperature threshold has been reached for a disk.
 >
 >If an explicit threshold has been defined for an individual drive then this is the value used.  If not the global setting will be used.
 :end
@@ -548,9 +558,9 @@ updated cron settings are in %s=
 >
 > This option is only likely to be of use on a server that is powered off most of the time as it is used for something like backup purposes. The idea is that you can initiate the array operation (either manually or via a schedule) and then leave the server to power itself down without having to know how long the array operation will take to complete.
 >
-> When it is detected that you have this option set and an array operation is in progress  then a notification is raised that the shutdown will happen. As a safety measure if this option is initially set at the start of the array operation, but is unset before it finishes then the shutdown will be aborted.
+> When it is detected that you have this option set and an array operation is in progress then a notification is raised that the shutdown will happen. As a safety measure if this option is initially set at the start of the array operation, but is unset before it finishes then the shutdown will be aborted.
 >
->**CAUTION:** No check is made to see if there is any other activity running on the server at the time the array operation completes before the shutdown is initiated
+>**CAUTION:** No check is made to see if there is any other activity running on the server at the time the array operation completes before the shutdown is initiated.
 :end
 
 :parity_tune_logging_plug:
@@ -561,16 +571,14 @@ updated cron settings are in %s=
 >* **Parity Problems Assistant**  
 >depending on which part of the plugin generated the messages
 >
->With the **Basic** option set these will only be a small number of messages indicating that this plugin has taken some action or an possible error condition has been detected.  This will be what most users want in normal operation.
+>With the **Basic** option set there will only be a small number of messages indicating that this plugin has taken some action or a possible error condition has been detected.  This will be what most users want in normal operation.
 >
->Setting this option to **Debug** will result in additional entries being written to the syslog that give more information on what is happening when this plugin is running. They show how some of the internal operation of how the plugin is functioning. These additional entries are identified by the fact that they will have the word **DEBUG** added to the start of messages. Some users (particularly those who have not used this plugin before) may like to use it to see more detail on how this plugin operates, but it is not expected that this option will be left enabled in normal running.
+>Setting this option to **Debug** will result in additional entries being written to the syslog that give more information on what is happening when this plugin is running. They show some of the internal operation of the plugin. These additional entries are identified by the fact that they will have the word **DEBUG** added to the start of messages. Some users (particularly those who have not used this plugin before) may like to use it to see more detail on how this plugin operates, but it is not expected that this option will be left enabled in normal running.
 >
->Finally there is an additional setting of **Testing** that is only intended for use by the developer but is left here for convenience. It will write even more verbose messages to the syslog but these are not likely to be interesting (or even meaningful) to the average user.  These messages will have the word **TESTING** added to the start of messages. You should only run this level of logging if you have been asked to do so to help in debugging a problem you have reported as it can quickly fill up your syslog if you are not careful.
+>Finally there is an additional setting of **Testing** that is only intended for use by the developer but is left here for convenience. It will write even more verbose messages to the syslog but these are not likely to be interesting (or even meaningful) to the average user.  These messages will have the word **TESTING** added to the start of messages. You should only run this level of logging if you have been asked to as it can quickly fill up your syslog if you are not careful.
 >
->Feedback is welcome as to whether it is worth introducing any intermediate option that outputs information type messages on the plugin's activity, while omitting some of the lower level detail that is aimed at diagnosing any problems that might be encountered while the plugin is running. 
->
->If you have Testing mode set for the logging then you can choose where you want log messages to be recorded. The default is the standard system syslog and this is the only option allowed in Basic mode. The syslog is held in RAM so does not cause excessive writes to the flash drive. 
->To facilitate with debugging problems then in Testing mode you can log the messages to the flash drive either instead of the syslog or in addition to the syslog. The resulting parityTuning.log file will be stored in the plugin's folder on the flash drive and providing this file to the developer will help with diagnosing any unexpected behaviour you encounter.
+>If you have Testing mode set for the logging then you can choose where you want log messages to be recorded. The default is the standard system syslog and this is the only option allowed in Basic and Debug modes. The syslog is held in RAM so does not cause excessive writes to the flash drive. 
+>To help with debugging problems, in Testing mode you can log the messages to the flash drive either instead of the syslog or in addition to the syslog. The resulting parity.check.tuning.log file will be stored in the plugin's folder on the flash drive and providing this file to the developer will help with diagnosing any unexpected behaviour you encounter.
 :end
 
 :parity_tune_defaults_plug:
@@ -583,10 +591,9 @@ updated cron settings are in %s=
 :end
 
 :parity_tune_history_plug:
-> The **History** button will display the current history of parity checks.  
+> The **History** button will display the current history of parity checks. 
 > It is identical in function to using the **History** button on the **Main** tab.
 :end
-
 
 ; Help text on Parity Problems Assistant page
 ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -594,8 +601,7 @@ updated cron settings are in %s=
 ; page intro text
 :parityProblems_intro_plug:
 The **Parity Problems Assistant** is part of the **Parity Check Tuning NG** plugin.<p/>
-The current status is **EXPERIMENTAL** and it is always possible that this assistant may be removed in the future).  
-**(feedback is welcomed on the basic concept and ideas for improvement)**.<p/>
+The current status is **EXPERIMENTAL** and it is always possible that this assistant may be removed in the future.<p/>
 The idea is that this assistant can be used after a parity check or read check has reported problems and logged the details of any problem sectors to the syslog.  
 In many cases such errors can be due to external factors such as cabling or the power supply rather than the actual disks.<p/>
 It is also not uncommon, particularly on **Ryzen/ThreadRipper** based systems, to get random parity errors if the RAM is overclocked
@@ -631,23 +637,23 @@ This can be much faster than having to run a full parity check or read check to 
 
 :parityProblems_correct_plug:
 > Specify whether you want to attempt to update parity to correct any error found,
-> or just do a read test to see if any parity errors are reported.
+> or just check to see if any parity errors are reported.
 :end
 
 :parityProblems_correct_plug:
 > Specify whether you want to attempt to update parity to correct any error found,
-> or just do a read test to see if any parity errors are reported.
+> or just check to see if any parity errors are reported.
 :end
 
 :parityProblems_check_plug:
 > When you click on **Check** then a partial check is initiated that
-> will cover at least the start and end points that you have specified. It will be a correcting check
-> if the option to **Write Corrections** is set to **Yes**, and a read-check otherwise.
+> will cover at least the start and end points that you have specified. It will be a correcting check 
+> if the option to **Write Corrections** is set to **Yes**, and a non-correcting one otherwise.
 > Note that this check will run for a minimum of 1 minute even if you specify a very small number of sectors to be checked.
 :end
 
 :parityProblems_sectors_plug:
-> When you click on the option to **Show Sector Numbers** then the a dialog will be shown
-> that extracts entries from the syslog that have shown any sectors for which any parity
-> sector is displayed and whether the it was being corrected or is a parity error.
+> When you click on the option to **Show Sector Numbers** then a dialog will be shown
+> that lists the entries in the syslog that name a sector with a parity error,
+> and whether it was being corrected.
 :end
