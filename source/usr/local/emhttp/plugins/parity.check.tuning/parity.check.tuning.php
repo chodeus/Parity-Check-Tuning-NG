@@ -393,12 +393,12 @@ switch (strtolower($command)) {
 						if ($driveWarning == 0) {
 							$status = _('disabled');
 						} else {
-							if ($temp <= $cool) {
-							  $coolDrives[$name] = $temp;
-							  $status = _('cool');
-							} elseif ($temp >= $hot) {
+							if ($temp >= $hot) {		// first: a resume margin below the pause one makes a hot disk cool as well
 							  $hotDrives[$name] = $temp;
 							  $status = _('hot');
+							} elseif ($temp <= $cool) {
+							  $coolDrives[$name] = $temp;
+							  $status = _('cool');
 							} else {
 								$warmDrives[$name] = $temp;
 								$status = _('warm');

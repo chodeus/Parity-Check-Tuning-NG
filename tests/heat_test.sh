@@ -146,10 +146,14 @@ disk disk1 temp 30; "$root/bin/mdcmd" nocheck PAUSE; did >/dev/null
 plugin monitor
 check "a pause by hand is not undone because of an earlier one for heat" "$(did)" ""
 
-heat_pause
-disk disk1 temp 30; setting parityTuningHeatLow ''
+array
+setting parityTuningHeat 1; setting parityTuningHeatLow ''
+disk disk1 temp 43
 plugin monitor
-check "a temperature field left empty counts as 0" "$(did | head -1)" "check resume"
+check "with the resume temperature left empty, a hot disk still pauses the check" "$(did | head -1)" "nocheck PAUSE"
+disk disk1 temp 41
+plugin monitor
+check "and it resumes below the pause temperature" "$(did | head -1)" "check resume"
 
 # 08:00 to 08:30, paused for heat until 09:30, then an hour more. Cron comes by during the pause and after it
 synced() { sed -i.b -e "s/^sbSynced=.*/sbSynced=\"$1\"/" -e "s/^sbSynced2=.*/sbSynced2=\"$2\"/" "$root/var/local/emhttp/var.ini"; }
