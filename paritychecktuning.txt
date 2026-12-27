@@ -1,4 +1,4 @@
-; Translation text for the Parity Check Tuning plugin
+; Translation text for the Parity Check Tuning NG plugin
 
 ; PART 1 - text strings
 
@@ -6,7 +6,7 @@
 ; ~~~~~~~~~~~~~~~~~~~~~~~~~~
 ; (should be translated)
 
-Parity Check Tuning=
+Parity Check Tuning NG=
 Array not yet started=
 Array operation completed=
 automatic=
@@ -37,7 +37,7 @@ No array operation in progress=
 No parity check entries found in syslog=
 Outside times for increments so not resuming=
 Parity Check=
-Parity Check Tuning logging=
+Parity Check Tuning NG logging=
 Parity Sync=
 Pause an array operation at=
 Pause and Resume array operations if disks overheat=
@@ -80,13 +80,13 @@ Version=
 Waiting=
 
 
-; Swal warnings for Parity Check Tunings Settings page
+; Swal warnings for the Parity Check Tuning NG settings page
 ; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ; (these are popups from the plugin's settings web page as a result of field validation)
 ; (translation optional - but probably wanted)
 
 Incompatible options=
-The Unraid Cumulative parity check setting must be set to No if you want to use the Parity Check Tuning plugin to run Array operations in increments=
+The Unraid Cumulative parity check setting must be set to No if you want to use the Parity Check Tuning NG plugin to run Array operations in increments=
 
 This might affect array integrity=
 Pausing an operation that is building parity or rebuilding a failed disk has a level of risk as your array is not back in a protected state until this operation completes successfully=
@@ -540,7 +540,7 @@ updated cron settings are in %s=
 > Control the level of detail in entries. The level of detail can be increased to help with debugging any problems using this plugin might encounter.
 >
 >Messages by this plugin are identified by the fact that they are shown as coming from  
->* **Parity Check Tuning**  
+>* **Parity Check Tuning NG**  
 >* **Parity Problems Assistant**  
 >depending on which part of the plugin generated the messages
 >
@@ -576,7 +576,7 @@ updated cron settings are in %s=
 ; These could perhaps be left in English to keep translation task easier)
 ; page intro text
 :parityProblems_intro_plug:
-The **Parity Problems Assistant** is part of the **Parity Check Tuning** plugin.<p/>
+The **Parity Problems Assistant** is part of the **Parity Check Tuning NG** plugin.<p/>
 The current status is **EXPERIMENTAL** and it is always possible that this assistant may be removed in the future).  
 **(feedback is welcomed on the basic concept and ideas for improvement)**.<p/>
 The idea is that this assistant can be used after a parity check or read check has reported problems and logged the details of any problem sectors to the syslog.  

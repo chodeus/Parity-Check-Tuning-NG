@@ -179,7 +179,7 @@ function positionPopup() {
        name="#arg[1]"
        value="partial"><span style="float:right"><?=$parityTuningVersion?></span>
 :parityProblems_intro_plug:
-The **Parity Problems Assistant** is part of the **Parity Check Tuning** plugin.<p/>
+The **Parity Problems Assistant** is part of the **Parity Check Tuning NG** plugin.<p/>
 The current status is **EXPERIMENTAL** and it is always possible that this assistant may be removed in the future).  
 **(feedback is welcomed on the basic concept and ideas for improvement)**.<p/>
 The idea is that this assistant can be used after a parity check or read check has reported problems and logged the details of any problem sectors to the syslog.  

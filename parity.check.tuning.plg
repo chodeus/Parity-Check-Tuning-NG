@@ -6,10 +6,10 @@
 <!ENTITY launch "Settings/Scheduler">
 <!ENTITY plugin "parity.check.tuning">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
-<!ENTITY github "chodeus/parity.check.tuning">
+<!ENTITY github "chodeus/Parity-Check-Tuning-NG">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/master/&plugin;.plg">
 <!ENTITY emhttp "/usr/local/emhttp/plugins/&plugin;">
-<!ENTITY sha256 "3c0b9fa8bcaedae4af802e45aa2a9e1c4c9ed49e93c94b90048d50263375e41d">
+<!ENTITY sha256 "20a131521726627d1ef4ff591069a887d8d166c7526576aae9b4971546c3789b">
 ]>
 <PLUGIN name="&name;" 
 	author="&author;" 
@@ -35,7 +35,7 @@ The following are under consideration if a sensible method of implementing them 
  - Log details of cron settings when in TESTING mode.
 
 ### 2026-12-27
- - First version of this fork
+ - Renamed to Parity Check Tuning NG. It installs over Parity Check Tuning and keeps your settings
  - Fix: Uninstalling puts Unraid's own mdcmd and parity history script back without needing a reboot
  - Fix: Updating without a reboot no longer loses the saved copy of Unraid's own mdcmd
  - Fix: Installing no longer changes the owner or permissions of system folders
@@ -627,7 +627,7 @@ The 'post-install' script
     find /boot/config/plugins/&plugin; -maxdepth 1 -name "&plugin;-*.txz" ! -name "&plugin;-&version;.txz" -delete
     echo ""
     echo "----------------------------------------------------"
-    echo " &name; has been installed."
+    echo " Parity Check Tuning NG has been installed."
     echo " Copyright 2019-2025, Dave Walker (itimpi)"
     echo " Version: &version;"
     echo "----------------------------------------------------"
