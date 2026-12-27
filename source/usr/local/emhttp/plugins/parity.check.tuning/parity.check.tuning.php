@@ -1997,9 +1997,7 @@ function backGroundTaskRunning() {
 
 // Whether the operation has been paused or resumed without a progress record
 
-//		 ~~~~~~~~~~~~~~~~
 function pauseNotRecorded() {
-//		 ~~~~~~~~~~~~~~~~
 	global $parityTuningPaused;
 	$records = file(PARITY_TUNING_PROGRESS_FILE);
 	return startsWith(end($records), 'PAUSE') != $parityTuningPaused;
