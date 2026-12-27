@@ -15,6 +15,7 @@ install() {
   PATH="$root/bin:$PATH" "${unpack[@]}" "$flash/$name-$version.txz" && step "INLINE and not(@Method)"
 }
 remove() { step "@Method='remove'"; }
+waiting() { if [ -e "$flash/$name.waiting" ]; then echo yes; else echo no; fi; }
 records() { (cd "$root/var/log/packages" && echo *); }
 mdcmd() { if grep -q "$name.php" "$root/usr/local/sbin/mdcmd"; then echo plugin; else cat "$root/usr/local/sbin/mdcmd"; fi; }
 
@@ -43,13 +44,19 @@ chmod +x "$root"/bin/* "$root/usr/local/sbin/update_cron"
 touch "$flash/$name-2026.04.24.txz" "$root/var/log/packages/$name-2026.04.24" "$root/var/log/packages/another-1.0"
 mkdir "$plugin"
 echo 'parityTuningHotAction="kept"' > "$flash/$name.cfg"
+echo 2026.04.24 > "$plugin/$name.version"
+touch "$flash/$name.mover"
 install
 check "installing over the original succeeds" "$?" 0
 check "and puts the plugin's mdcmd in place" "$(mdcmd)" plugin
 check "and keeps the settings" "$(grep -c kept "$flash/$name.cfg")" 1
 check "and leaves only this version's package on the flash drive" "$(cd "$flash" && echo *.txz)" "$name-$version.txz"
+check "and a check that the original paused for mover will resume" "$(waiting)" yes
+rm "$flash/$name.waiting"
+install
 rm -r "$plugin"
 install
+check "but later installs do not take a check paused by hand for one of those" "$(waiting)" no
 check "installing the same version again unpacks it again" "$([ -x "$plugin/$name.php" ] && echo yes)" yes
 
 remove

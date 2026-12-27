@@ -21,7 +21,7 @@ server() {
   cp -R "$source" "$plugins/"
   local f
   for f in "$plugin"/*.php "$plugin"/*.sh; do
-    moved < "$source/${f##*/}" > "$f"
+    moved < "$source/${f##*/}" | sed -E 's#sleep ?\(#min(0, #' > "$f"
   done
   echo 'version="7.2.3"' > "$root/etc/unraid-version"
   # What the plugin uses of Unraid's own PHP
@@ -33,6 +33,7 @@ function parse_plugin_cfg($plugin) {
   return array_replace(parse_ini_file(__DIR__ . "/../../plugins/$plugin/default.cfg"), is_file($saved) ? parse_ini_file($saved) : []);
 }
 function autov($file) { echo $file; }
+function my_scale($value, &$unit) { $unit = 'MB'; return 50; }
 PHP
   cat > "$root/usr/local/emhttp/webGui/include/Translations.php" <<'PHP'
 <?php
@@ -40,3 +41,43 @@ function parse_plugin($name) {}
 if (!function_exists('_')) { function _($text) { return $text; } }
 PHP
 }
+
+# A server with a scheduled parity check running, half done. Its mdcmd acts at once; it and notify keep a log
+array() {
+  server
+  mkdir -p "$root/bin" "$root/var/run" "$root/var/local/emhttp" "$root/proc" "$root/tmp/appdata.backup" "$root/usr/local/emhttp/webGui/scripts" "$root/boot/config/plugins/dynamix"
+  printf '[display]\nunit="C"\n[notify]\nsystem="1"\n[parity]\ncumulative="0"\n' > "$root/boot/config/plugins/dynamix/dynamix.cfg"
+  echo 'DOCKER_ENABLED="no"' > "$root/boot/config/docker.cfg"
+  printf '["%s"]\nname="%s"\nid="%s"\nstatus="DISK_OK"\ntemp="30"\nsize="1000000"\n' parity parity parity disk1 disk1 disk1 > "$root/var/local/emhttp/disks.ini"
+  printf '["parity2"]\nname="parity2"\nid=""\nstatus="DISK_NP_DSBL"\ntemp="*"\nsize="0"\n' >> "$root/var/local/emhttp/disks.ini"
+  var 1000 500000 0
+  date > "$flash/parity.check.tuning.scheduled"
+  date > "$flash/parity.check.tuning.increment"
+  touch "$root/mdcmd.log" "$root/notify.log" "$root/var/local/emhttp/monitor.ini"
+  cat > "$root/usr/local/sbin/mdcmd" <<SH
+#!/bin/bash
+echo "\$*" >> "$root/mdcmd.log"
+case "\$*" in
+  "nocheck PAUSE") sed -i.b 's/^mdResync=.*/mdResync="0"/' "$root/var/local/emhttp/var.ini" ;;
+  "check "*) sed -i.b -e 's/^mdResync=.*/mdResync="1000"/' -e 's/^mdResyncPos=.*/mdResyncPos="500000"/' "$root/var/local/emhttp/var.ini" ;;
+esac
+SH
+  cp "$root/usr/local/sbin/mdcmd" "$root/bin/mdcmd"
+  # Only the subject and the description: -s [TOWER] <subject> -d <description>
+  cat > "$root/usr/local/emhttp/webGui/scripts/notify" <<SH
+#!/bin/bash
+while [ \$# -gt 0 ]; do case "\$1" in -s) s=\${2#* } ;; -d) d=\$2 ;; esac; shift 2; done
+echo "\$s | \$d" >> "$root/notify.log"
+SH
+  printf '#!/bin/bash\n' > "$root/usr/local/sbin/update_cron"
+  cp "$root/usr/local/sbin/update_cron" "$root/bin/logger"
+  chmod +x "$root"/usr/local/sbin/* "$root"/bin/* "$root/usr/local/emhttp/webGui/scripts/notify"
+}
+var() {  # mdResync, mdResyncPos, sbSynced2; the operation began on 2026 Dec 7 at 08:00 UTC
+  printf '%s\n' 'NAME="Tower"' 'mdState="STARTED"' 'mdResyncAction="check P"' 'mdResyncSize="1000000"' 'mdResyncCorr="0"' 'startMode="Normal"' \
+    'sbSyncErrs="0"' 'sbSyncExit="0"' 'sbSynced="1796630400"' "mdResync=\"$1\"" "mdResyncPos=\"$2\"" "sbSynced2=\"$3\"" > "$root/var/local/emhttp/var.ini"
+}
+setting() { echo "$1=\"$2\"" >> "$flash/parity.check.tuning.cfg"; }
+plugin() { PATH="$root/bin:$PATH" php -d short_open_tag=1 -d date.timezone=UTC "$plugin/parity.check.tuning.php" "$@" 2>&1; }
+# What the plugin did since the last call: the commands it gave Unraid, then the notifications it sent
+did() { cat "$root/mdcmd.log" "$root/notify.log"; : > "$root/mdcmd.log"; : > "$root/notify.log"; }

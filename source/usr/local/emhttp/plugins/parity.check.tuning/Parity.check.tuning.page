@@ -667,6 +667,7 @@ _(Pause array operations while appdata backup or restore running)_:
 > operation is active even if you have not set the operation to be paused or resume while
 > such tasks are running. This can be helpful to help see when the performance of the array
 > operation is likely to be interacting badly with the background task in terms of performance.
+> If the array operation is paused or resumed because of such a task, the same notification says so.
 >
 >If you would rather not get such notifications then leave this option set to **No**.
 >The notification is sent as a **Notice** category message to the target(s) specified under *<a href="Settings/Notifications">Settings->Notification Settings</a>*.

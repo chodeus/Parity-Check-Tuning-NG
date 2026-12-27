@@ -1,0 +1,141 @@
+#!/bin/bash
+# Runs the shipped script as cron and the array events do, and reads what it leaves in Unraid's parity history.
+set -uo pipefail
+# shellcheck source=tests/lib.sh
+. "$(dirname "$0")/lib.sh"
+history() { cat "$root/boot/config/parity-checks.log"; }
+older='2026 Nov  2 04:10:11|90000|120.5 MB/s|0|0|check P|1000000
+2026 Nov 30 09:15:20|400|110.1 MB/s|-4|0|check P|1000000'
+# The date is the one Unraid gives the operation, so its page does not add it a second time
+ours='2026 Dec  7 10:30:00|9000|50 MB/s|0|0|check P|1000000|9000|1|Scheduled Non-Correcting Parity-Check'
+
+finished() {  # the check ran from 08:00 to 10:30
+  plugin monitor
+  var 0 0 1796639400
+  plugin monitor
+}
+array
+echo "$older" > "$root/boot/config/parity-checks.log"
+finished
+check "a finished check that Unraid has not listed is added, and the older lines stay" "$(history)" "$older
+$ours"
+plugin monitor
+check "and is not added again" "$(history)" "$older
+$ours"
+
+array
+printf '%s\n%s\n' "$older" '2026 Dec  7 10:30:00|9000|113.8 MB/s|0|3|check P|1000000' > "$root/boot/config/parity-checks.log"
+finished
+check "one that Unraid has listed keeps its result and gets the plugin's extra columns" "$(history)" "$older
+${ours/|0|0|/|0|3|}"
+
+array
+later='2026 Dec  8 02:00:00|400|113.8 MB/s|0|0|check P|1000000'
+printf '%s\n%s\n' "$older" "$later" > "$root/boot/config/parity-checks.log"
+finished
+check "a later check's line stays too" "$(history)" "$older
+$later
+$ours"
+
+array
+finished
+check "the first check of a new server is added" "$(history)" "$ours"
+
+array
+printf '%s' "$older" > "$root/boot/config/parity-checks.log"
+finished
+check "a last line without a line end stays a line of its own" "$(history)" "$older
+$ours"
+
+# One look by Unraid's Main page: it adds an operation that is over unless the last line has the same date
+page() {
+  local ended log="$root/boot/config/parity-checks.log"
+  ended=$(sed -n 's/^sbSynced2="\(.*\)"/\1/p' "$root/var/local/emhttp/var.ini")
+  if ! grep -q '^mdResyncPos="0"' "$root/var/local/emhttp/var.ini"; then return; fi
+  # shellcheck disable=SC2016
+  ended=$(php -r 'echo str_replace([".0", "."], ["  ", " "], gmdate("Y.M.d H:i:s", $argv[1]));' "$ended")
+  if [ "$(tail -n 1 "$log" | cut -d'|' -f1)" != "$ended" ]; then echo "$ended|400|110.1 MB/s|-4|0|check P|1000000" >> "$log"; fi
+}
+# Something that goes on while the plugin waits, instead of the wait
+during_waits() {
+  { declare -p root; declare -f page; echo "$1"; } > "$root/wait.sh"
+  # shellcheck disable=SC2016
+  sed -i.b 's#min(0, \$delay)#exec("bash '"$root"'/wait.sh")#' "$plugin/parity.check.tuning.helpers.php"
+  grep -q wait.sh "$plugin/parity.check.tuning.helpers.php" || { echo "FAIL nothing goes on during the waits"; failed=1; }
+}
+canceled() { var 0 0 "$1"; sed -i.b 's/^sbSyncExit=.*/sbSyncExit="-4"/' "$root/var/local/emhttp/var.ini"; }
+
+# parity.check cancel: the mdcmd in use is the plugin's, which is told of the command before Unraid is, and Unraid takes a while
+array
+echo "$older" > "$root/boot/config/parity-checks.log"
+plugin monitor
+cp "$plugin/parity.check.tuning.php" "$plugin/parity.check"
+canceled 1796639400
+mv "$root/var/local/emhttp/var.ini" "$root/canceled.ini"
+var 1000 500000 0
+cat > "$root/usr/local/sbin/mdcmd" <<SH
+#!/bin/bash
+php -d short_open_tag=1 -d date.timezone=UTC "$plugin/parity.check.tuning.php" mdcmd bash "\$@" > /dev/null 2>&1
+touch "$root/told"
+SH
+# shellcheck disable=SC2016
+during_waits '[ ! -f "$root/told" ] || { echo >> "$root/told"; [ "$(wc -l < "$root/told")" -ne 3 ] || mv "$root/canceled.ini" "$root/var/local/emhttp/var.ini"; }'
+PATH="$root/bin:$PATH" php -d short_open_tag=1 -d date.timezone=UTC "$plugin/parity.check" cancel > /dev/null 2>&1
+page
+plugin monitor
+check "parity.check cancel adds one line, with Unraid's date and result" "$(history)" "$older
+${ours/|0|0|/|-4|0|}"
+check "and one notification says it was canceled" "$(grep -c 'Parity-Check canceled' "$root/notify.log") $(grep -c 'finished' "$root/notify.log")" "1 0"
+
+# A partial check: the plugin starts it for the Parity Problem Assistant, and it is not listed in the history
+partial_ends() {  # $1 = Unraid's result, 0 for the end of the disks, -4 for a cancel on the Main page
+  array
+  echo "$older" > "$root/boot/config/parity-checks.log"
+  rm "$flash/parity.check.tuning.scheduled"
+  plugin partial
+  : > "$root/notify.log"
+  if [ "$1" = -4 ]; then plugin mdcmd bash nocheck cancel; canceled 1796639400; else var 0 0 1796639400; fi
+  plugin monitor
+}
+partial_ends -4
+check "a partial check that is cancelled is not reported as completed" "$(cat "$root/notify.log")" ""
+check "and is over for the plugin" "$(find "$flash" -name '*.partial' -o -name '*.progress')" ""
+partial_ends 0
+plugin monitor
+check "one that runs to the end of the disks is reported once" "$(cut -d'|' -f1 "$root/notify.log")" "Completed partial check (Non-Correcting) "
+check "and the plugin does not add it to the history" "$(history)" "$older"
+
+restarted() {  # the array is stopped during the check and started again; with "listed", Unraid adds the cancelled check meanwhile
+  array
+  setting parityTuningRestart 1
+  echo "$older" > "$root/boot/config/parity-checks.log"
+  local ended=
+  if [ "$1" = paused ]; then ended=$(($(date +%s) - 600)); var 0 500000 "$ended"; fi
+  plugin monitor
+  plugin stopping
+  canceled "${ended:-$(date +%s)}"
+  plugin stopped
+  if [ "$1" != unlisted ]; then page; fi
+  if [ "$1" = open ]; then during_waits page; fi
+  : > "$root/mdcmd.log"
+  plugin starting
+  plugin started
+}
+restarted unlisted
+check "an array restart continues the check" "$(cat "$root/mdcmd.log")" "check NOCORRECT 1000000"
+check "and keeps an older cancelled check in the history" "$(history)" "$older"
+restarted listed
+check "but drops the cancelled line that the restart itself caused" "$(history)" "$older"
+restarted open
+check "also while Unraid's Main page is open" "$(history)" "$older"
+restarted paused
+check "also when the check was paused before the array was stopped" "$(history)" "$older"
+
+array
+echo "$older" > "$root/boot/config/parity-checks.log"
+plugin monitor
+var 0 0 1796639400
+mkdir "$flash/parity.check.tuning.history.new"
+plugin monitor > /dev/null
+check "a history that cannot be written stays as it was" "$(history) $(grep -c finished "$root/notify.log")" "$older 1"
+exit "$failed"
