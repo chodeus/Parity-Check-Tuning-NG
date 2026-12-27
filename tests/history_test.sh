@@ -102,6 +102,27 @@ check "and the plugin does not add it to the history" "$(history)" "$older"
 array
 plugin partial
 check "none is started while another check runs, and that is said" "$(did) $(find "$flash" -name '*.partial')" "Partial check not started | Scheduled Non-Correcting Parity-Check running "
+array
+sed -i.b 's/STARTED/STOPPED/' "$root/var/local/emhttp/var.ini"
+plugin partial
+check "nor with the array stopped" "$(did)" "Partial check not started | Array must be started to use this assistant"
+array
+idle
+sed -i.b 's/^mdResyncSize=.*/mdResyncSize="0"/' "$root/var/local/emhttp/var.ini"
+disk parity status DISK_NP_DSBL
+plugin partial
+check "nor without a parity disk" "$(did)" "Partial check not started | No Parity disk present"
+for typed in 7,000,000 900000abc 100.5 ''; do
+  array
+  idle
+  setting parityProblemEndSector "$typed"
+  plugin partial
+  check "nor up to '$typed'" "$(did) $(find "$flash" -name '*.partial')" "Partial check not started | Start or end point not valid "
+  setting parityProblemEndSector 100
+  setting parityProblemStartSector "$typed"
+  plugin partial
+  check "nor from there" "$(did)" "Partial check not started | Start or end point not valid"
+done
 
 array
 idle

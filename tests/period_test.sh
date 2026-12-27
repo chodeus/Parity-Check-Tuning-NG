@@ -102,4 +102,10 @@ for write in default NOCORRECT ''; do
   check "parity.check check with Unraid's 'write corrections' set to '$write'" "$(did | head -1)" "check $mode"
   check "and names that mode when it has started" "$(sed -n 2p <<< "$said")" "Manual $name Parity-Check Started"
 done
+
+array
+setting parityTuningLogging 2
+listed=$(parity_check help | sed -nE 's/^  ([a-z]+)  .*/\1/p')
+check "the help lists the commands, those for testing too" "$(grep -cx 'pause\|partial' <<< "$listed")" 2
+check "and no command that is not there" "$(while read -r command; do grep -q "case '$command':" "$source/parity.check.tuning.php" || echo "$command"; done <<< "$listed")" ""
 exit "$failed"

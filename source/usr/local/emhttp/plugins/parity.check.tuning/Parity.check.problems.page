@@ -94,11 +94,13 @@ function percentToSectors(form) {
 
 function checkStartEnd(form) {
     if (form.parityProblemType.value == "percent") percentToSectors(form);
-    var firstSector = parseInt(form.parityProblemStartSector.value);
-    var lastSector  = parseInt(form.parityProblemEndSector.value);
-    if (!(firstSector >= 0 && lastSector >= 0)) {
-        swal({title: "_(Start or end point missing)_",
-              text: "_(Both points must be numbers)_.",
+    var points = [form.parityProblemStartSector, form.parityProblemEndSector];
+    points.forEach(function(point) { updateIfChanged(point, point.value.trim()); });
+    var firstSector = parseInt(points[0].value);
+    var lastSector  = parseInt(points[1].value);
+    if (!points.every(function(point) { return /^\d+$/.test(point.value); })) {
+        swal({title: "_(Start or end point not valid)_",
+              text: "_(Both points must be numbers without separators or signs)_.",
           type:"error"});
         return false;
     }
@@ -276,8 +278,8 @@ This can be much faster than having to run a full parity check or read check to 
 
 :parityProblems_sectors_plug:
 > When you click on the option to **Show Sector Numbers** then a dialog will be shown
-> that lists the entries in the syslog that name a sector with a parity error,
-> and whether it was being corrected.
+> that lists the parity check entries in the syslog. They include any sector with a parity error,
+> and whether it was corrected.
 :end
 
 &nbsp; <!--  This is to have a dummy field so buttons are correctly aligned -->

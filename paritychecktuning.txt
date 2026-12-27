@@ -276,8 +276,8 @@ Shutdown not actioned as running in TESTING mode=
 Disk Utilities=
 No Parity disk present=
 paused=
-Start or end point missing=
-Both points must be numbers=
+Start or end point not valid=
+Both points must be numbers without separators or signs=
 The end point must not be before the start=
 The Unraid Cumulative Parity Check setting must be set to No if you want to use the Parity Check Tuning NG plugin to run Array operations in increments=
 With these times array operations can run for more than half of the time=
@@ -305,6 +305,7 @@ no action taken as appears restart outstanding=
 Restart requested - but appears to not be happening=
 Inconsistent state information - Restart requested but no progress file=
 Completed partial check=
+Partial parity check=
 Partial check not started=
 no array operation in progress=
 appears there is a running array operation but no Progress file yet created=
@@ -654,6 +655,6 @@ This can be much faster than having to run a full parity check or read check to 
 
 :parityProblems_sectors_plug:
 > When you click on the option to **Show Sector Numbers** then a dialog will be shown
-> that lists the entries in the syslog that name a sector with a parity error,
-> and whether it was being corrected.
+> that lists the parity check entries in the syslog. They include any sector with a parity error,
+> and whether it was corrected.
 :end

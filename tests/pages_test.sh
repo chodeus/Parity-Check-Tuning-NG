@@ -36,7 +36,8 @@ for (const [, tag, options] of html.matchAll(/<select\b((?:"[^"]*"|'[^']*'|[^>])
   form[attribute(tag, 'name')] = field;
 }
 for (const [, tag] of html.matchAll(/<input\b((?:"[^"]*"|'[^']*'|[^>])*)>/gi)) {
-  const field = {tag, style: {}, form, value: attribute(tag, 'value')};
+  let value = attribute(tag, 'value');
+  const field = {tag, style: {}, form, get value() { return value; }, set value(v) { value = String(v); }};
   if (attribute(tag, 'id')) ids[attribute(tag, 'id')] = field;
   if (attribute(tag, 'name')) form[attribute(tag, 'name')] = field;
 }
@@ -75,6 +76,18 @@ for page in tuning problems; do
   check "each dialog of the $page page is translated" "$(grep -E '^[[:space:]]*(swal\(\{title|title|text) ?:' "$root/page.html" | sed -E 's/~[^~]*~//g; s/^[^"]*"//' | grep '[A-Za-z]' | grep -v 'icon\|type')" ""
   check "and nothing on it fails in PHP" "$(grep -E '(Warning|Notice|Deprecated|Fatal error):' "$root/page.html")" ""
 done
+cat > "$root/keys.php" <<'PHP'
+<?php  // What is left of a text once Unraid's _() has made its key of it, in brackets; that key is never trimmed
+foreach (array_slice($argv, 1) as $file) {
+  preg_match_all('/\b_\(\s*(?:\'([^\']*)\'|"([^"]*)")\s*\)/', file_get_contents($file), $found, PREG_SET_ORDER);
+  foreach ($found as $text) {
+    $key = preg_replace(['/\&amp;|[\?\{\}\|\&\~\!\[\]\(\)\/\\\\:\*^\.\"\']|<.+?\/?>/', '/  +/'], ['', ' '], trim(end($text)));
+    if ($key !== trim($key)) echo "[$key]\n";
+  }
+}
+PHP
+check "Unraid can find the translation of every text" "$(php "$root/keys.php" "$source"/*.php "$source"/*.page)" ""
+check "and none in a notification changes with what it is about" "$(grep -hE 'Notification.*_\("[^"]*\$' "$source"/*.php)" ""
 
 hours 3 3
 check "the same time every day is refused" "$(increments 'apply()')" "$same
@@ -113,14 +126,19 @@ check "an end before the start is refused" "$(problems 'form.parityProblemStartS
 not saved"
 check "as is one after the end of the disk" "$(problems 'form.parityProblemEndSector.value = "2000001"; apply()')" "error: End point too large The end point has been set to more than the size of the disk.
 not saved"
-check "and no end" "$(problems 'form.parityProblemEndSector.value = ""; apply()')" "error: Start or end point missing Both points must be numbers.
-not saved"
+invalid='error: Start or end point not valid Both points must be numbers without separators or signs.
+not saved'
+for typed in '' 7,000,000 900000abc 100.5 -5 '900 000'; do
+  check "and an end of '$typed'" "$(problems "form.parityProblemEndSector.value = '$typed'; apply()")" "$invalid"
+  check "or such a start" "$(problems "form.parityProblemStartSector.value = '$typed'; apply()")" "$invalid"
+done
+check "blanks around a sector are not saved" "$(problems 'form.parityProblemEndSector.value = " 900 "; apply(); say("[" + form.parityProblemEndSector.value + "]")')" "saved
+[900]"
 setting parityProblemType percent; setting parityProblemStartPercent 50.0; setting parityProblemEndPercent 60.0
 check "the method is the one last used" "$(problems 'say(form.parityProblemType.value, ids.parityProblemSectorStart.style.display)')" "percent none"
 check "percentages are those of the disk that is there now" "$(problems 'apply(); say(form.parityProblemStartSector.value, form.parityProblemEndSector.value)')" "saved
 1000000 1200000"
-check "and have to be numbers too" "$(problems 'form.parityProblemEndPercent.value = ""; apply()')" "error: Start or end point missing Both points must be numbers.
-not saved"
+check "and have to be numbers too" "$(problems 'form.parityProblemEndPercent.value = ""; apply()')" "$invalid"
 var 1000 500000 0
 check "none can be started during a check" "$(problems 'say(ids.Apply.disabled)')" "reloads
 true"
