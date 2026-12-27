@@ -140,6 +140,8 @@ check "the method is the one last used" "$(problems 'say(form.parityProblemType.
 check "percentages are those of the disk that is there now" "$(problems 'apply(); say(form.parityProblemStartSector.value, form.parityProblemEndSector.value)')" "saved
 1000000 1200000"
 check "a start between two tenths of a percent is rounded down, and an end up" "$(problems 'change("parityProblemStartPercent", "50.09"); change("parityProblemEndPercent", "59.91"); say(form.parityProblemStartPercent.value, form.parityProblemEndPercent.value)')" "50.0 60.0"
+check "however near the next tenth it is" "$(problems 'change("parityProblemStartPercent", "50.0995"); change("parityProblemEndPercent", "59.9005"); say(form.parityProblemStartPercent.value, form.parityProblemEndPercent.value)')" "50.0 60.0"
+check "a negative one is refused" "$(problems 'form.parityProblemStartPercent.value = "-50"; apply()')$(problems 'change("parityProblemStartPercent", "-50"); apply()' | tail -1)" "${invalid}not saved"
 check "the same ones from sectors" "$(problems 'form.parityProblemType.value = "sector"; change("parityProblemEndSector", "1198100"); change("parityProblemStartSector", "1001900"); say(form.parityProblemStartPercent.value, form.parityProblemEndPercent.value)')" "50.0 60.0"
 check "and whole tenths stay, up to both ends of the disk" "$(problems 'change("parityProblemStartPercent", "0"); change("parityProblemEndPercent", "100"); say(form.parityProblemStartPercent.value, form.parityProblemEndPercent.value); change("parityProblemStartPercent", "16.1"); change("parityProblemEndPercent", "32.3"); say(form.parityProblemStartPercent.value, form.parityProblemEndPercent.value)')" "0.0 100.0
 16.1 32.3"

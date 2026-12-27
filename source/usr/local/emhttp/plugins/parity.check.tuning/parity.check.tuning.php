@@ -748,8 +748,8 @@ switch (strtolower($command)) {
 			$restartPos -= $adj;
 		}
 		$stop = stoppingRecord();
-		// It can go on to its end while the array is still stopping
-		if ($var['sbSyncExit'] == 0 && $var['sbSynced2'] >= $stop['time']) {
+		// The same run can go on to its end while the array is still stopping
+		if ($var['sbSyncExit'] == 0 && $var['sbSynced'] == $stop['sbSynced'] && $var['sbSynced2'] != $stop['sbSynced2']) {
 			parityTuningLogger("$restartDescription " . _('had finished before the array stopped'));
 			parityTuningDeleteFile(PARITY_TUNING_RESTART_FILE);
 			parityTuningDeleteFile(PARITY_TUNING_SHUTDOWN_FILE);	// The server has only just started
@@ -2120,13 +2120,10 @@ function powerOff($title, $msg) {
 	}
 }
 
-// Whether this drive is why the operation is paused, for as long as a pause for heat is not too long yet
+// Whether this drive is one that the operation was paused for
 
 function pausedForHeatOf($name) {
-	global $parityTuningCfg;
-	return file_exists(PARITY_TUNING_HOT_FILE)
-		&& time() - filemtime(PARITY_TUNING_HOT_FILE) < 60 * (int)$parityTuningCfg['parityTuningHeatTooLong']
-		&& strpos(' ' . listDrives(), " $name(") !== false;
+	return file_exists(PARITY_TUNING_HOT_FILE) && strpos(' ' . listDrives(), " $name(") !== false;
 }
 
 function isArrayDrive($name) {

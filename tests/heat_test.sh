@@ -199,7 +199,7 @@ inside
 disk disk1 temp 42
 plugin monitor
 plugin stopping
-idle
+canceled 1796639400
 plugin stopped; plugin starting; plugin array_started
 did >/dev/null
 plugin started
@@ -215,7 +215,7 @@ setting parityTuningRestart 0
 disk disk1 temp 42
 plugin monitor
 plugin stopping
-idle
+canceled 1796639400
 plugin stopped; plugin starting; plugin array_started
 check "a pause for heat is forgotten if the check is not continued" "$(find "$flash" -name '*.hot')" ""
 
@@ -244,7 +244,7 @@ inside
 disk disk1 temp 42
 plugin monitor
 plugin stopping
-idle
+canceled 1796639400
 plugin stopped
 touch -t 202601010000 "$flash/parity.check.tuning.hot"
 plugin starting; plugin array_started; plugin started
@@ -258,9 +258,10 @@ did > /dev/null
 disk disk1 temp 255
 plugin monitor
 check "a hot disk with a reading that Unraid ignores does not count as cool" "$(did)" ""
-touch -t 202601010000 "$flash/parity.check.tuning.hot"
+# shellcheck disable=SC2016
+php -r 'touch($argv[1], time() - 33 * 60);' "$flash/parity.check.tuning.hot"
 plugin monitor
-check "but it does not hold the check for ever" "$(did | head -1)" "check resume"
+check "nor after half an hour, when a notification says how long it takes" "$(did)" "Waiting | Drives been above resume temperature threshold for 33 minutes<br>$half"
 
 array
 setting parityTuningHeat 1

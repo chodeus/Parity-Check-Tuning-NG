@@ -57,7 +57,6 @@ page() {
   if [ "$(tail -n 1 "$log" | cut -d'|' -f1)" != "$ended" ]; then echo "$ended|400|110.1 MB/s|-4|0|check P|1000000" >> "$log"; fi
 }
 began() { var 1000 500000 0; sed -i.b "s/^sbSynced=.*/sbSynced=\"$1\"/" "$root/var/local/emhttp/var.ini"; }
-canceled() { var 0 0 "$1"; sed -i.b 's/^sbSyncExit=.*/sbSyncExit="-4"/' "$root/var/local/emhttp/var.ini"; }
 
 # parity.check cancel: the mdcmd in use is the plugin's, which is told of the command before Unraid is, and Unraid takes a while
 array
@@ -340,8 +339,8 @@ setting parityTuningRestart 1
 setting parityTuningShutdown 1
 sed -i.b 's/^mdResyncCorr=.*/mdResyncCorr="1"/' "$root/var/local/emhttp/var.ini"
 plugin monitor
+ended=$(($(date +%s) - 1))  # Unraid shows it a moment later
 plugin stopping
-ended=$(($(date +%s) + 60))
 var 0 0 "$ended"
 plugin stopped; plugin starting
 did > /dev/null

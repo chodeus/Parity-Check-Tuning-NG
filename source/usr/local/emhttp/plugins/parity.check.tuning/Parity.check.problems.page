@@ -119,11 +119,12 @@ function checkStartEnd(form) {
     return true;
 }
 
-// A percentage has one decimal: the start is rounded down and the end up, so that what was asked for is checked
+// A percentage has one decimal: the start is rounded down and the end up, so that what was asked for is checked.
+// The margin is for tenths that are not exact in binary
 
-function startPercent(v) { return Math.max(0, v - 0.049).toFixed(1); }
+function startPercent(v) { return (Math.floor(v * 10 + 1e-9) / 10).toFixed(1); }
 
-function endPercent(v) { return (v + 0.049).toFixed(1); }
+function endPercent(v) { return (Math.ceil(v * 10 - 1e-9) / 10).toFixed(1); }
 
 function changeProblemStartSector(form) {
     updateIfChanged(form.parityProblemStartPercent, startPercent(form.parityProblemStartSector.value / totalSectors * 100));

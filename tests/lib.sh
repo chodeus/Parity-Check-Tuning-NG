@@ -93,6 +93,7 @@ did() { cat "$root/mdcmd.log" "$root/notify.log"; : > "$root/mdcmd.log"; : > "$r
 half='Scheduled Non-Correcting Parity-Check (50.0% completed)'
 disk() { sed -i.b "/^\\[\"$1\"\\]/,/^size/s/^$2=.*/$2=\"$3\"/" "$root/var/local/emhttp/disks.ini"; }  # name, field, value
 idle() { var 0 0 1796639400; }
+canceled() { var 0 0 "$1"; sed -i.b 's/^sbSyncExit=.*/sbSyncExit="-4"/' "$root/var/local/emhttp/var.ini"; }  # when
 hours() { setting parityTuningResumeHour "$1"; setting parityTuningResumeMinute 0; setting parityTuningPauseHour "$2"; setting parityTuningPauseMinute 0; }
 hour() { echo $(((10#$(TZ=UTC date +%H) + $1) % 24)); }
 inside() { hours "$(hour 23)" "$(hour 2)"; }
