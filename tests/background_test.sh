@@ -34,7 +34,7 @@ mover_starts /bin/bash /usr/local/sbin/mover
 plugin monitor; did >/dev/null
 mover_ends
 plugin monitor
-check "a check paused by hand stays paused when the mover ends" "$(did)" "Mover no longer running | $half"
+check "a check paused by hand stays paused when the mover ends, and nothing is said about a mover that changed nothing" "$(did)" ""
 
 array
 mover_starts /bin/bash /usr/local/sbin/mover
@@ -48,7 +48,7 @@ check "a check is not resumed outside its increment window, and a notification s
 
 for by in cron parity.check; do
   array
-  setting parityTuningResumeHour 0; setting parityTuningResumeMinute 0; setting parityTuningPauseHour 24; setting parityTuningPauseMinute 0
+  inside
   mover_starts /bin/bash /usr/local/sbin/mover
   plugin monitor; did >/dev/null
   if [ "$by" = cron ]; then plugin pause; else
@@ -57,7 +57,7 @@ for by in cron parity.check; do
   fi
   mover_ends
   plugin monitor
-  check "a pause by $by while the check waits for the mover holds when the mover ends" "$(did)" "Mover no longer running | $half"
+  check "a pause by $by while the check waits for the mover holds when the mover ends" "$(did)" ""
 done
 
 array
@@ -82,7 +82,7 @@ mover_ends
 var 0 500000 0
 did >/dev/null
 plugin monitor
-check "a check that the array stop ended while it waited does not make the next one resume" "$(did)" "Mover no longer running | ${half/Scheduled/Manual}"
+check "a check that the array stop ended while it waited does not make the next one resume" "$(did)" ""
 
 array
 mover_starts /bin/bash /usr/local/sbin/mover
@@ -92,7 +92,7 @@ check "mover and a backup at once pause the check once" "$(did)" "nocheck PAUSE
 Mover running, CA Backup or Restore running: Paused | $half"
 mover_ends
 plugin monitor
-check "the check stays paused while the backup still runs" "$(did)" "Mover no longer running | $half"
+check "the check stays paused while the backup still runs" "$(did)" ""
 rm "$root/tmp/appdata.backup/running"
 plugin monitor
 check "and resumes when the backup ends" "$(did)" "check resume
@@ -102,7 +102,7 @@ array
 "$root/bin/mdcmd" nocheck PAUSE; did >/dev/null
 mover_starts /bin/bash /usr/local/sbin/mover
 plugin resume
-check "a scheduled resume waits for the mover" "$(did)" "Mover running | $half"
+check "a scheduled resume waits for the mover" "$(did)" ""
 mover_ends
 plugin monitor
 check "and is made up for when the mover ends" "$(did)" "check resume
@@ -115,7 +115,7 @@ mover_starts /bin/bash /usr/local/sbin/mover
 plugin resume; did >/dev/null
 mover_ends
 plugin monitor
-check "but not for a check that the schedule is not set to resume" "$(did)" "Mover no longer running | $half"
+check "but not for a check that the schedule is not set to resume" "$(did)" ""
 
 array
 mover_starts /bin/bash /usr/local/sbin/mover
@@ -130,11 +130,16 @@ mover_starts /bin/bash /usr/local/sbin/mover
 setting parityTuningMover 0
 plugin monitor
 check "a mover the check is not paused for is still notified" "$(did)" "Mover running | $half"
+mover_ends
+plugin monitor
+check "and its end" "$(did)" "Mover no longer running | $half"
+mover_starts /bin/bash /usr/local/sbin/mover
+plugin monitor; did >/dev/null
 var 0 0 1796639400
 plugin monitor; did >/dev/null
 mover_ends
 plugin monitor
-check "but not its end once the check is over" "$(did)" ""
+check "nor its end once the check is over" "$(did)" ""
 
 array
 "$root/bin/mdcmd" nocheck PAUSE; did >/dev/null
@@ -152,4 +157,44 @@ setting parityTuningNotify 0
 mover_ends
 plugin monitor
 check "with both kinds off, the check resumes without a notification" "$(did)" "check resume"
+
+# Unraid's notifications are on until they are switched off in its settings, which may never have been saved
+array
+rm "$root/boot/config/plugins/dynamix/dynamix.cfg"
+plugin pause
+check "notifications are sent on a server whose notification settings were never saved" "$(did | tail -1)" "Paused: Scheduled Non-Correcting Parity-Check | $half"
+printf '[notify]\nsystem=""\n' > "$root/boot/config/plugins/dynamix/dynamix.cfg"
+plugin resume
+check "and not on one where they are switched off" "$(did)" "check resume"
+check "with the default settings the log on the flash drive is not used" "$(find "$flash" -name '*.log')" ""
+setting parityTuningLogTarget 1; setting parityTuningLogging 1
+plugin pause
+check "nor with the choice for it of an older version, which only the Testing level offers" "$(find "$flash" -name '*.log')" ""
+setting parityTuningLogging 2
+plugin status
+check "with that level it is" "$(find "$flash" -name '*.log')" "$flash/parity.check.tuning.log"
+
+for kind in manual scheduled; do
+  array
+  if [ $kind = manual ]; then rm "$flash/parity.check.tuning.scheduled"; fi
+  setting parityTuningHeat 1
+  inside
+  plugin monitor
+  mover_starts /bin/bash /usr/local/sbin/mover
+  plugin monitor
+  mover_ends
+  plugin monitor
+  disk disk1 temp 42; plugin monitor; plugin monitor
+  disk disk1 temp 30; plugin monitor; plugin monitor
+  check "what the plugin does to a $kind check is not taken for something done by hand" "$(grep Manually "$root/syslog")" ""
+  "$root/bin/mdcmd" nocheck PAUSE; plugin monitor; plugin monitor
+  "$root/bin/mdcmd" check resume; plugin monitor; plugin monitor
+  check "a pause and a resume by hand are logged once each" "$(grep -o 'Manually.*' "$root/syslog")" "Manually paused
+Manually resumed"
+done
+# The hook records a pause before Unraid gets it, and cron can start the monitor in the same second
+plugin mdcmd crond nocheck PAUSE
+during_waits "\"$root/bin/mdcmd\" nocheck PAUSE"
+plugin monitor
+check "nor is one that the plugin is in the middle of" "$(grep -c Manually "$root/syslog")" 2
 exit "$failed"

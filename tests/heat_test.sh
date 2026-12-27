@@ -191,4 +191,62 @@ plugin monitor; did >/dev/null
 idle
 plugin array_started; plugin started
 check "after a power cut during that check, the server stays on" "$(did | grep ^shutdown)" ""
+
+array
+setting parityTuningHeat 1
+setting parityTuningRestart 1
+inside
+disk disk1 temp 42
+plugin monitor
+plugin stopping
+idle
+plugin stopped; plugin starting; plugin array_started
+did >/dev/null
+plugin started
+check "a check paused for heat is still paused after an array restart" "$(did | head -2)" "check NOCORRECT 1000000
+nocheck PAUSE"
+plugin monitor
+check "stays so while the disk is hot" "$(did)" ""
+disk disk1 temp 30
+plugin monitor
+check "and resumes when it has cooled down" "$(did)" "check resume
+Resume | Drives cooled down<br>$half"
+setting parityTuningRestart 0
+disk disk1 temp 42
+plugin monitor
+plugin stopping
+idle
+plugin stopped; plugin starting; plugin array_started
+check "a pause for heat is forgotten if the check is not continued" "$(find "$flash" -name '*.hot')" ""
+
+array
+setting parityTuningHeat 1
+setting parityTuningHeatNotify 0
+inside
+disk disk1 temp 42; plugin monitor
+disk disk1 temp 30; plugin monitor
+check "with the notifications for heat off there is none for the pause, nor for its end" "$(did)" "nocheck PAUSE
+check resume"
+disk disk1 temp 42; plugin monitor; plugin pause
+did > /dev/null
+plugin resume
+check "the next increment does not start while the disk is hot" "$(did)" ""
+parity_check pause > /dev/null
+disk disk1 temp 30
+did > /dev/null
+plugin monitor
+check "a check paused on the command line as well does not resume when the disk cools down" "$(did)" ""
+
+array
+setting parityTuningHeat 1
+setting parityTuningRestart 1
+inside
+disk disk1 temp 42
+plugin monitor
+plugin stopping
+idle
+plugin stopped
+touch -t 202601010000 "$flash/parity.check.tuning.hot"
+plugin starting; plugin array_started; plugin started
+check "the time with the server off is not one that the disks were too warm" "$(find "$flash" -name '*.hot' -mmin -1)" "$flash/parity.check.tuning.hot"
 exit "$failed"

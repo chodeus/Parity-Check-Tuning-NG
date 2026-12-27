@@ -21,7 +21,7 @@ server() {
   cp -R "$source" "$plugins/"
   local f
   for f in "$plugin"/*.php "$plugin"/*.sh; do
-    moved < "$source/${f##*/}" | sed -E 's#sleep ?\(#min(0, #' > "$f"
+    moved < "$source/${f##*/}" | sed -E -e 's#sleep ?\(#min(0, #' -e "s#syslog\(LOG_NOTICE, (.*)\);#file_put_contents('$root/syslog', \1 . \"\\n\", FILE_APPEND);#" > "$f"
   done
   echo 'version="7.2.3"' > "$root/etc/unraid-version"
   # What the plugin uses of Unraid's own PHP
@@ -29,8 +29,8 @@ server() {
   cat > "$root/usr/local/emhttp/webGui/include/Helpers.php" <<'PHP'
 <?php
 function parse_plugin_cfg($plugin, $sections = false) {
-  $saved = PLUGINS_DIR . "/$plugin/$plugin.cfg";
-  return array_replace_recursive(parse_ini_file(__DIR__ . "/../../plugins/$plugin/default.cfg", $sections), is_file($saved) ? parse_ini_file($saved, $sections) : []);
+  $files = array_filter([__DIR__ . "/../../plugins/$plugin/default.cfg", PLUGINS_DIR . "/$plugin/$plugin.cfg"], 'is_file');
+  return array_replace_recursive([], ...array_map(function($file) use ($sections) { return parse_ini_file($file, $sections); }, array_values($files)));
 }
 function autov($file) { echo $file; }
 function my_scale($value, &$unit) { $unit = 'MB'; return 50; }
@@ -61,6 +61,7 @@ case "\$*" in
   "nocheck PAUSE") sed -i.b 's/^mdResync=.*/mdResync="0"/' "$root/var/local/emhttp/var.ini" ;;
   "check "*) sed -i.b -e 's/^mdResync=.*/mdResync="1000"/' -e 's/^mdResyncPos=.*/mdResyncPos="500000"/' "$root/var/local/emhttp/var.ini" ;;
 esac
+[ "\$*" != "check correct" ] || sed -i.b 's/^mdResyncCorr=.*/mdResyncCorr="1"/' "$root/var/local/emhttp/var.ini"
 SH
   cp "$root/usr/local/sbin/mdcmd" "$root/bin/mdcmd"
   # Only the subject and the description: -s [TOWER] <subject> -d <description>
@@ -69,14 +70,13 @@ SH
 while [ \$# -gt 0 ]; do case "\$1" in -s) s=\${2#* } ;; -d) d=\$2 ;; esac; shift 2; done
 echo "\$s | \$d" >> "$root/notify.log"
 SH
-  printf '[display]\nhot="45"\nmax="55"\nhotssd="60"\nmaxssd="70"\n' > "$plugins/dynamix/default.cfg"
+  printf '[display]\nhot="45"\nmax="55"\nhotssd="60"\nmaxssd="70"\n[notify]\nsystem="*/1 * * * *"\n[parity]\nwrite="NOCORRECT"\n' > "$plugins/dynamix/default.cfg"
   touch "$root/usr/local/emhttp/webGui/include/CustomMerge.php"
   # shellcheck disable=SC2016
   echo '<?php function get_nvme_info($device, $info) { return [70, 80]; }' > "$plugins/dynamix/include/Wrappers.php"
   mkdir "$root/sbin"
   printf '#!/bin/bash\necho "shutdown $*" >> "%s"\n' "$root/mdcmd.log" > "$root/sbin/shutdown"
   printf '#!/bin/bash\n' > "$root/usr/local/sbin/update_cron"
-  cp "$root/usr/local/sbin/update_cron" "$root/bin/logger"
   chmod +x "$root"/sbin/* "$root"/usr/local/sbin/* "$root"/bin/* "$root/usr/local/emhttp/webGui/scripts/notify"
 }
 var() {  # mdResync, mdResyncPos, sbSynced2; the operation began on 2026 Dec 7 at 08:00 UTC
@@ -87,10 +87,20 @@ mover_starts() { echo 4242 > "$root/var/run/mover.pid"; mkdir -p "$root/proc/424
 mover_ends() { rm -r "$root/var/run/mover.pid" "$root/proc/4242"; }
 setting() { echo "$1=\"$2\"" >> "$flash/parity.check.tuning.cfg"; }
 plugin() { PATH="$root/bin:$PATH" php -d short_open_tag=1 -d date.timezone=UTC "$plugin/parity.check.tuning.php" "$@" 2>&1; }
+parity_check() { ln -sf "$plugin/parity.check.tuning.php" "$root/bin/parity.check"; PATH="$root/bin:$PATH" php -d short_open_tag=1 -d date.timezone=UTC "$root/bin/parity.check" "$@" 2>&1; }
 # What the plugin did since the last call: the commands it gave Unraid, then the notifications it sent
 did() { cat "$root/mdcmd.log" "$root/notify.log"; : > "$root/mdcmd.log"; : > "$root/notify.log"; }
 half='Scheduled Non-Correcting Parity-Check (50.0% completed)'
 disk() { sed -i.b "/^\\[\"$1\"\\]/,/^size/s/^$2=.*/$2=\"$3\"/" "$root/var/local/emhttp/disks.ini"; }  # name, field, value
 idle() { var 0 0 1796639400; }
 hours() { setting parityTuningResumeHour "$1"; setting parityTuningResumeMinute 0; setting parityTuningPauseHour "$2"; setting parityTuningPauseMinute 0; }
+hour() { echo $(((10#$(TZ=UTC date +%H) + $1) % 24)); }
+inside() { hours "$(hour 23)" "$(hour 2)"; }
 outside() { rm -f "$flash/parity.check.tuning.increment"; hours 0 0; }
+# Something that goes on while the plugin waits, instead of the wait
+during_waits() {
+  { declare -p root; echo "$1"; } > "$root/wait.sh"
+  # shellcheck disable=SC2016
+  sed -i.b 's#min(0, \$delay)#exec("bash '"$root"'/wait.sh")#' "$plugin/parity.check.tuning.helpers.php"
+  grep -q wait.sh "$plugin/parity.check.tuning.helpers.php" || { echo "FAIL nothing goes on during the waits"; failed=1; }
+}

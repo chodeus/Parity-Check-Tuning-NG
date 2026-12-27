@@ -26,9 +26,8 @@ weekly 6 1
 plugin array_started; did >/dev/null
 plugin started
 check "and left to run inside one that began on another day" "$(did)" ""
-hour() { echo $(((10#$(TZ=UTC date +%H) + $1) % 24)); }
 automatic
-hours "$(hour 23)" "$(hour 2)"
+inside
 plugin array_started; did >/dev/null
 plugin started
 check "and inside the daily hours" "$(did)" ""
@@ -54,7 +53,6 @@ setting parityTuningRecon 1; outside
 plugin started
 check "a rebuild that Unraid starts then is left to run" "$(did)" ""
 
-parity_check() { ln -sf "$plugin/parity.check.tuning.php" "$root/bin/parity.check"; PATH="$root/bin:$PATH" php -d short_open_tag=1 -d date.timezone=UTC "$root/bin/parity.check" "$@" 2>&1; }
 array
 check "status names the running check" "$(parity_check status)" "Status: $half"
 "$root/bin/mdcmd" nocheck PAUSE
@@ -63,4 +61,45 @@ idle
 check "and says when nothing runs" "$(parity_check status)" "Status: No array operation currently in progress"
 rm "$flash/parity.check.tuning.scheduled"
 check "a check started from the command line is named at once" "$(parity_check nocorrect | tail -1)" "Status: Manual Non-Correcting Parity-Check (50.0% completed)"
+
+paused="Status: ${half/ (/ PAUSED (}"
+array
+check "a pause from the command line says what came of it" "$(parity_check pause)" "$paused"
+check "and so does a second one" "$(parity_check pause)" "Scheduled Non-Correcting Parity-Check already paused"
+check "and a resume" "$(parity_check resume)" "Status: $half"
+check "and a second one of those" "$(parity_check resume)" "Scheduled Non-Correcting Parity-Check already running"
+setting parityTuningHeat 1
+disk disk1 temp 42
+plugin monitor
+check "a resume says when the disks are too hot" "$(parity_check resume)" "Resume ignored as the disks are too hot"
+rm "$flash/parity.check.tuning.hot"
+mover_starts /bin/bash /usr/local/sbin/mover
+check "and when it has to wait for the mover" "$(parity_check resume)" "Resume waits until mover or the backup has ended"
+touch "$flash/parity.check.tuning.restart"
+check "and both when a restart is still to come" "$(parity_check resume; parity_check pause)" "Resume ignored as a restart is pending
+Pause ignored as a restart is pending"
+rm "$flash/parity.check.tuning.restart"
+touch "$flash/parity.check.tuning.partial"
+check "or a partial check runs" "$(parity_check resume; parity_check pause)" "Resume ignored as a partial check is in progress
+Pause ignored as a partial check is in progress"
+idle
+check "or nothing does" "$(parity_check resume; parity_check pause)" "Resume ignored as no array operation is in progress
+Pause ignored as no array operation is in progress"
+did > /dev/null
+sed -i.b 's/STARTED/STOPPED/' "$root/var/local/emhttp/var.ini"
+check "or the array is stopped" "$(parity_check resume; parity_check pause; parity_check correct)" "Array not yet started so nothing to resume
+Array not yet started so nothing to pause
+Status: Array not yet started"
+check "and then no check is started either" "$(did)" ""
+
+for write in default NOCORRECT ''; do
+  array
+  idle
+  rm "$flash/parity.check.tuning.scheduled"
+  if [ "$write" != default ]; then printf '[parity]\nwrite="%s"\n' "$write" > "$root/boot/config/plugins/dynamix/dynamix.cfg"; fi
+  mode=nocorrect name=Non-Correcting; [ -n "$write" ] || mode=correct name=Correcting
+  said=$(parity_check check)
+  check "parity.check check with Unraid's 'write corrections' set to '$write'" "$(did | head -1)" "check $mode"
+  check "and names that mode when it has started" "$(sed -n 2p <<< "$said")" "Manual $name Parity-Check Started"
+done
 exit "$failed"

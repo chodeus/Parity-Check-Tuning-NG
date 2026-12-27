@@ -66,7 +66,7 @@ if ($parityTuningCfg['parityTuningLogging'] > 1) {
 	error_reporting(E_ERROR | E_WARNING | E_PARSE | E_NOTICE);
 }
 
-$dynamixCfg = @parse_ini_file('/boot/config/plugins/dynamix/dynamix.cfg', true);
+$dynamixCfg = parse_plugin_cfg('dynamix', true);
 $parityTuningTempUnit      = @$dynamixCfg['display']['unit'] ?? 'C'; // Use Celsius if not set
 	
 // Multi-Language support code enabler for non-GUI usage
@@ -255,7 +255,7 @@ function operationTriggerType($action = null, $active=null) {
 				parityTuningDeleteFile(PARITY_TUNING_SCHEDULED_FILE);
 			}
 			if (file_exists(PARITY_TUNING_AUTOMATIC_FILE)) {
-				parityTuningLogger("WARNING: marker file found for both scheduled and automatic $$parityTuningAction");
+				parityTuningLogger("WARNING: marker file found for both scheduled and automatic $parityTuningAction");
 				parityTuningDeleteFile(PARITY_TUNING_SCHEDULED_FILE);
 			}
 			return 'SCHEDULED';
@@ -305,10 +305,7 @@ function actionDescription($action, $correcting = null, $trigger = null, $active
 						break;
         case 'clear':   $ret = _('Disk Clear');
 						break;
-        case 'check':   $type = (count($act) == 1) 
-								?
-								: _('Parity Check');
-						parityTuningLoggerTesting("triggerType: $trigger");
+        case 'check':   parityTuningLoggerTesting("triggerType: $trigger");
 						switch (strtoupper($trigger)) {
 							case 'AUTOMATIC': 
 								$trigger =  _('Automatic');
@@ -404,16 +401,16 @@ function dockerContainerList($wantedStatus=null) {
 function parityTuningLogger($string) {  
 //       ~~~~~~~~~~~~~~~~
   global $parityTuningCfg, $parityTuningServer;	
-  $logTarget = $parityTuningCfg['parityTuningLogTarget'];
+  $logTarget = $parityTuningCfg['parityTuningLogging'] > 1 ? $parityTuningCfg['parityTuningLogTarget'] : 0;
   $logName = parityTuningPartial() ? "Parity Problem Assistant" : "Parity Check Tuning NG";
   if ($logTarget > 0) {
 	 $line = date(PARITY_TUNING_DATE_FORMAT) . ' ' . $parityTuningServer . " $logName: $string\n";
 	 file_put_contents(PARITY_TUNING_LOG_FILE, $line, FILE_APPEND | LOCK_EX);
   }
-  $string = str_replace("'","",$string);
   if ($logTarget < 2)  {
-	$cmd = 'logger -t "' . $logName . '" "' . $string . '"';
-	shell_exec($cmd);
+	openlog($logName, 0, LOG_USER);
+	syslog(LOG_NOTICE, $string);
+	closelog();		// the web server goes on to other pages
   }
 }
 

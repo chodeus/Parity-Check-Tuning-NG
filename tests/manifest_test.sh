@@ -37,7 +37,6 @@ cat > "$root/bin/removepkg" <<SH
 #!/bin/bash
 for pkg; do rm "$root/var/log/packages/\$pkg" || exit 1; done
 SH
-printf '#!/bin/bash\n' > "$root/bin/logger"
 chmod +x "$root"/bin/* "$root/usr/local/sbin/update_cron"
 
 # The original is installed: its package on the flash drive and its record
@@ -55,9 +54,13 @@ check "and a check that the original paused for mover will resume" "$(waiting)" 
 rm "$flash/$name.waiting"
 install
 rm -r "$plugin"
+touch "$flash/$name.stopping"
 install
 check "but later installs do not take a check paused by hand for one of those" "$(waiting)" no
 check "installing the same version again unpacks it again" "$([ -x "$plugin/$name.php" ] && echo yes)" yes
+touch "$root/boot/config/forcesync"
+"$plugin/$name.php" starting > /dev/null 2>&1
+check "the one at a boot does not take an array that could not be stopped for a crash" "$(grep -c 'Unable to stop array' "$root/syslog")" 1
 
 remove
 check "uninstalling succeeds" "$?" 0

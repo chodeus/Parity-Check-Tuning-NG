@@ -597,8 +597,6 @@ The 'post-install' script
     # A failure here is reported and the install goes on: the plugin still works without them
     /usr/local/emhttp/plugins/&plugin;/&plugin;.hooks.sh install
 
-	rm -rf /boot/config/plugins/&plugin;/&plugin;.stopping
-	# rm -rf /boot/config/plugins/&plugin;/&plugin;.log
 	# The original plugin marked a pause for mover or a backup with only one of these. Without .waiting the check would stay paused
 	state=/boot/config/plugins/&plugin;/&plugin;
 	old=$(cat /usr/local/emhttp/plugins/&plugin;/&plugin;.version 2>/dev/null)
