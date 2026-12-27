@@ -176,23 +176,10 @@ switch (strtolower($command)) {
 						break;
 					case 'nocheck':
 						loadVars(5);         // give time for pause/cancel
-						if (!isset($argv[4])) {
-							parityTuningProgressWrite ('CANCELLED');
-							parityTuningProgressAnalyze();
-							parityTuningInactiveCleanup();
-						} else {
-							switch (strtolower($argv[4])) {
-								case 'pause':                     
-									parityTuningLoggerDebug ('...' . _('Pause' . ' ' . $parityTuningDescription));
-									parityTuningProgressWrite ("PAUSE");
-									break;
-								case 'cancel':
-								default:
-									parityTuningProgressWrite ('CANCELLED');
-									parityTuningProgressAnalyze();
-									parityTuningInactiveCleanup();
-									break;
-							}
+						// Unraid only gets a cancel after this, so its result is recorded later: by the cancel command below or the monitor
+						if (strtolower($argv[4] ?? '') === 'pause') {
+							parityTuningLoggerDebug ('...' . _('Pause' . ' ' . $parityTuningDescription));
+							parityTuningProgressWrite ("PAUSE");
 						}
 						updateCronEntries();
 						suppressMonitorNotification();
@@ -645,6 +632,9 @@ switch (strtolower($command)) {
 			parityTuningProgressWrite(operationTriggerType());
 		}
 		
+		// From here on it is paused by request, so the end of mover or a backup must not resume it
+		if ($parityTuningCLI || configuredAction()) parityTuningDeleteFile(PARITY_TUNING_WAITING_FILE);
+
 		// We only need to really issue the pause if not already paused
 		if ($parityTuningPaused) {
 			parityTuningLoggerDebug(sprintf('%s %s!', $parityTuningDescription, _('already paused')));
@@ -806,9 +796,10 @@ switch (strtolower($command)) {
 		parityTuningLogger('restart to be attempted');
 		$stopTime = time();
 		foreach (file(PARITY_TUNING_PROGRESS_FILE) as $record) {
-			if (startsWith($record, 'STOPPING')) $stopTime = explode('|', $record)[2];
+			$fields = explode('|', $record);
+			// sbSynced2 is after sbSynced if the operation was paused by then, and it can be listed with that time
+			if ($fields[0] == 'STOPPING') $stopTime = $fields[4] > $fields[3] ? $fields[4] : $fields[2];
 		}
-		removeHistoryCancelEntry($stopTime);		// Remove cancel entry from array shutdown 
 		// Special case for restarting operations that are not parity checks and where Unraid
 		// automatically starte the array operation again from the beginning so we need to cancel
 		// it before restarting it at the offset previously reached.
@@ -820,7 +811,6 @@ switch (strtolower($command)) {
 			exec ('mdcmd nocheck');
 			while ($parityTuningActive) loadVars(5);	// Wait while cancel is carried out
 			parityTuningLoggerTesting('cancel completed');
-			removeHistoryCancelEntry($stopTime);	// Remove cancel entry from us cancelling operation
 		} else {
 			parityTuningLoggerTesting('no array operation currently active');
 		}
@@ -829,7 +819,9 @@ switch (strtolower($command)) {
 		suppressMonitorNotification();
 		parityTuningLoggerTesting('restart command: ' . $cmd);
 		exec ($cmd);
-		loadVars(5);     // give time for any array operation to start running (TODO check time needed)
+		waitForOperation(true);
+		// Unraid can add cancelled entries for the array stop and for the cancel above until the operation runs
+		if ($parityTuningActive) removeHistoryCancelEntries($stopTime);
 		// notification now array operation running
 		suppressMonitorNotification();
 		parityTuningProgressWrite('RESUME (RESTART)');
@@ -1043,10 +1035,14 @@ CLI_Status:
             parityTuningLoggerTesting ('mdResyncAction=' . $parityTuningAction);
 			exec('/usr/local/sbin/mdcmd nocheck cancel');
             parityTuningLoggerCLI (sprintf(_('%s cancel request sent %s'), $parityTuningDescription, parityTuningCompleted()), PARITY_TUNING_LOGGING_DEBUG);
-            loadVars(5);
-            parityTuningProgressWrite('CANCELLED');
-            parityTuningLoggerCLI(sprintf(_('%s Cancelled'),$parityTuningDescription));
-            parityTuningProgressAnalyze();
+            waitForOperation(false);
+            // If it is still running then the monitor records the cancel when it is done
+            if (!$parityTuningActive) {
+                parityTuningProgressWrite('CANCELLED');
+                parityTuningLoggerCLI(sprintf(_('%s Cancelled'),$parityTuningDescription));
+                parityTuningProgressAnalyze();
+                parityTuningInactiveCleanup();
+            }
         }
 
         goto CLI_Status;
@@ -1569,20 +1565,17 @@ function writeHistoryLines($lines) {
 	}
 }
 
-//	Remove the last entry from the Parity History file if it is for a cancel since the time given
+//	Remove the entries at the end of the Parity History file that are for a cancel since the time given
 
-//       ~~~~~~~~~~~~~~~~~~~~~~~~
-function removeHistoryCancelEntry($since) {
-//       ~~~~~~~~~~~~~~~~~~~~~~~~
-	$lines = historyLines();
-	if (!$lines) return;
-	$line = array_pop($lines);
-	if (strpos($line,'|-4|') && stampTime(explode('|', $line)[0]) >= $since) {
-		parityTuningLoggerTesting ("Removing last (Cancelled) entry from History: $line");
-		writeHistoryLines($lines);
-	} else {
-		parityTuningLoggerTesting ("Last History entry is not for this restart: $line");
+//       ~~~~~~~~~~~~~~~~~~~~~~~~~~
+function removeHistoryCancelEntries($since) {
+//       ~~~~~~~~~~~~~~~~~~~~~~~~~~
+	$lines = historyLines() ?: [];
+	$count = count($lines);
+	while ($lines && strpos(end($lines),'|-4|') && stampTime(explode('|', end($lines))[0]) >= $since) {
+		parityTuningLoggerTesting ('Removing Cancelled entry from History: ' . array_pop($lines));
 	}
+	if (count($lines) < $count) writeHistoryLines($lines);
 }
 
 // /following 2 functions copied from parity history script
@@ -2071,6 +2064,7 @@ function backGroundTaskRunning() {
 		if (!$news) $news[] = $pauseFor;	// resumed by hand while the task runs
 		$done = ': ' . _('Paused');
 	} else if (!$pauseFor && parityTuningDeleteFile(PARITY_TUNING_WAITING_FILE) && $parityTuningPaused) {
+		if (!$news) $news[] = _('No longer set to pause for mover or a backup');
 		if (isIncrementActive($parityTuningAction)) {
 			parityTuningResume(!$notify);
 			$done = ': ' . _('Resumed');
@@ -2124,6 +2118,18 @@ function parityTuningResume($notifyFlag) {
 	if ($notifyFlag) {
 		sendArrayNotification(_('Resumed'),$parityTuningErrors == 0 ? 'normal' : 'warning');
 		suppressMonitorNotification();
+	}
+}
+
+// Unraid can take a while to start or cancel an array operation, so look again for up to half a minute
+
+//		 ~~~~~~~~~~~~~~~~
+function waitForOperation($active) {
+//		 ~~~~~~~~~~~~~~~~
+	global $parityTuningActive;
+	for ($i = 0; $i < 6; $i++) {
+		loadVars(5);
+		if ($parityTuningActive == $active) return;
 	}
 }
 

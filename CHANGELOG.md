@@ -11,9 +11,10 @@
 - Fixed: The list of sectors in the parity history opens again
 - Fixed: A check is paused only for Unraid's mover (or Mover Tuning's), not for any program with mover in its name
 - Fixed: A check paused by hand stays paused when mover or a backup ends
-- Fixed: Notifications for mover and backups say if the check was paused or resumed, or why not
+- Fixed: Notifications for mover and backups say if the check was paused or resumed
 - Fixed: A finished check no longer overwrites an older line in the parity history
-- Fixed: Restarting the array no longer removes an older cancelled check from the parity history
+- Fixed: Restarting the array no longer removes an older cancelled check from the parity history, or leaves one for the restart itself
+- Fixed: `parity.check cancel` adds one line to the parity history, as cancelled, not two with one of them as finished
 - Fixed: Crash when a scheduled resume came during a partial check
 
 ## 2026.04.24

@@ -49,6 +49,44 @@ plugin monitor
 check "a check is not resumed outside its increment window, and a notification says so" "$(did)" \
   "Mover no longer running: Array operation not resumed - outside increment window | $half"
 
+for by in cron parity.check; do
+  array
+  setting parityTuningResumeHour 0; setting parityTuningResumeMinute 0; setting parityTuningPauseHour 24; setting parityTuningPauseMinute 0
+  mover_starts /bin/bash /usr/local/sbin/mover
+  plugin monitor; did >/dev/null
+  if [ "$by" = cron ]; then plugin pause; else
+    cp "$plugin/parity.check.tuning.php" "$plugin/parity.check"
+    PATH="$root/bin:$PATH" php -d short_open_tag=1 -d date.timezone=UTC "$plugin/parity.check" pause > /dev/null
+  fi
+  mover_ends
+  plugin monitor
+  check "a pause by $by while the check waits for the mover holds when the mover ends" "$(did)" "Mover no longer running | $half"
+done
+
+array
+mover_starts /bin/bash /usr/local/sbin/mover
+plugin monitor; did >/dev/null
+setting parityTuningMover 0
+plugin monitor
+check "a check that waits for the mover resumes when the option for that is switched off" "$(did)" "check resume
+No longer set to pause for mover or a backup: Resumed | $half"
+
+array
+mover_starts /bin/bash /usr/local/sbin/mover
+plugin monitor
+"$root/bin/mdcmd" check resume; did >/dev/null
+plugin monitor
+check "a check resumed by hand during the mover is paused again" "$(did)" "nocheck PAUSE
+Mover running: Paused | $half"
+plugin stopping
+var 0 0 1796639400
+plugin stopped
+mover_ends
+var 0 500000 0
+did >/dev/null
+plugin monitor
+check "a check that the array stop ended while it waited does not make the next one resume" "$(did)" "Mover no longer running | ${half/Scheduled/Manual}"
+
 array
 mover_starts /bin/bash /usr/local/sbin/mover
 touch "$root/tmp/appdata.backup/running"
@@ -72,6 +110,15 @@ mover_ends
 plugin monitor
 check "and is made up for when the mover ends" "$(did)" "check resume
 Mover no longer running: Resumed | $half"
+
+array
+setting parityTuningScheduled 0
+"$root/bin/mdcmd" nocheck PAUSE
+mover_starts /bin/bash /usr/local/sbin/mover
+plugin resume; did >/dev/null
+mover_ends
+plugin monitor
+check "but not for a check that the schedule is not set to resume" "$(did)" "Mover no longer running | $half"
 
 array
 mover_starts /bin/bash /usr/local/sbin/mover
