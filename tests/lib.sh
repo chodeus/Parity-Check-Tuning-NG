@@ -61,6 +61,7 @@ case "\$*" in
   "nocheck PAUSE") sed -i.b 's/^mdResync=.*/mdResync="0"/' "$root/var/local/emhttp/var.ini" ;;
   "check "*) sed -i.b -e 's/^mdResync=.*/mdResync="1000"/' -e 's/^mdResyncPos=.*/mdResyncPos="500000"/' "$root/var/local/emhttp/var.ini" ;;
 esac
+[ "\$*" != "check correct" ] || sed -i.b 's/^mdResyncCorr=.*/mdResyncCorr="1"/' "$root/var/local/emhttp/var.ini"
 SH
   cp "$root/usr/local/sbin/mdcmd" "$root/bin/mdcmd"
   # Only the subject and the description: -s [TOWER] <subject> -d <description>

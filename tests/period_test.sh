@@ -97,9 +97,9 @@ for write in default NOCORRECT ''; do
   idle
   rm "$flash/parity.check.tuning.scheduled"
   if [ "$write" != default ]; then printf '[parity]\nwrite="%s"\n' "$write" > "$root/boot/config/plugins/dynamix/dynamix.cfg"; fi
-  mode=nocorrect; [ -n "$write" ] || mode=correct
+  mode=nocorrect name=Non-Correcting; [ -n "$write" ] || mode=correct name=Correcting
   said=$(parity_check check)
   check "parity.check check with Unraid's 'write corrections' set to '$write'" "$(did | head -1)" "check $mode"
+  check "and names that mode when it has started" "$(sed -n 2p <<< "$said")" "Manual $name Parity-Check Started"
 done
-check "and says that it started" "$(sed -n 2p <<< "$said")" "Manual Non-Correcting Parity-Check Started"
 exit "$failed"
