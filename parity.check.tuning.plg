@@ -9,7 +9,7 @@
 <!ENTITY github "chodeus/parity.check.tuning">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/master/&plugin;.plg">
 <!ENTITY emhttp "/usr/local/emhttp/plugins/&plugin;">
-<!ENTITY sha256 "413514f44f423fe0b9c2c79ded240d1183297c21a64d85c5478e9a3fb5b9e592">
+<!ENTITY sha256 "3c0b9fa8bcaedae4af802e45aa2a9e1c4c9ed49e93c94b90048d50263375e41d">
 ]>
 <PLUGIN name="&name;" 
 	author="&author;" 
@@ -40,6 +40,8 @@ The following are under consideration if a sensible method of implementing them 
  - Fix: Updating without a reboot no longer loses the saved copy of Unraid's own mdcmd
  - Fix: Installing no longer changes the owner or permissions of system folders
  - Fix: An update that fails to download keeps the installed version's package
+ - Fix: Any version can be installed again after uninstalling, without a reboot
+ - Fix: The list of sectors in the parity history opens again
 
 ### 2026-04-24
  - Fix: Assistant page was not changing start end point text to match selected type.
@@ -591,7 +593,7 @@ The following are under consideration if a sensible method of implementing them 
 <!--
 The 'source' file. 
 -->
-  <FILE Name="/boot/config/plugins/&plugin;/&plugin;-&version;.txz" Run="upgradepkg --install-new">
+  <FILE Name="/boot/config/plugins/&plugin;/&plugin;-&version;.txz" Run="upgradepkg --install-new --reinstall">
     <!--      <URL>/mnt/cache/Dropbox/Projects/&plugin;/archives/&plugin;-&version;.txz</URL>     --> 
     <URL>https://raw.githubusercontent.com/&github;/master/archives/&plugin;-&version;.txz</URL>
     <SHA256>&sha256;</SHA256>
@@ -642,7 +644,8 @@ The 'remove' script.
     rm -v /usr/local/bin/parity.check
     &plugdir;/&plugin;.hooks.sh remove
     # final tidy up to remove last traces of plugin
-    removepkg &plugin;-&version;
+    # Every version installed since the last boot has a record, and a version with a record is not unpacked again
+    (cd /var/log/packages &amp;&amp; removepkg &plugin;-*)
     rm -rf &plugdir;
     rm -rf /boot/config/plugins/&plugin;
     /usr/local/sbin/update_cron

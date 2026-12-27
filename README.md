@@ -2,7 +2,7 @@
 
 This is chodeus' fork of the plugin by Dave Walker (itimpi), changed since December 2026: the changes are listed in `parity.check.tuning.plg`. Please don't ask for help with it in the Unraid forums.
 
-To install it, paste this into **Plugins > Install Plugin**. Settings of the original are kept.
+To install it, paste this into **Plugins > Install Plugin**. If you have the original, install this over it: uninstalling the original first deletes its settings.
 
 ```
 https://raw.githubusercontent.com/chodeus/parity.check.tuning/master/parity.check.tuning.plg

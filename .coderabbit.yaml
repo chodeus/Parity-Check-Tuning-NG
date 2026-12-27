@@ -37,7 +37,7 @@ reviews:
         Runs as root on the server or builds what root installs. In the manifest, a FILE block
         whose Run exits non-zero stops the install, so a step fails only when the plugin cannot
         work. The version and sha256 entities are written by pkg_build.sh. rm and find -delete
-        only ever get constant paths. mdcmd must keep working whatever state the plugin is in.
+        only ever get constant paths, or a folder the script made with mktemp. mdcmd must keep working whatever state the plugin is in.
     - path: "tests/**"
       instructions: |
         Tests run the shipped code and assert what a user would see. Flag a test that stubs the

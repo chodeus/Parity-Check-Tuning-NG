@@ -61,7 +61,7 @@ require_once '/usr/local/emhttp/plugins/parity.check.tuning/parity.check.tuning.
 		// Note: Can be none zero if TESTING mode active - need to allow for this
 		foreach ($results as $line) {
 			if (! strpos($line,'TESTING')) {
-				echo "<tr><td>$line</td></tr>";
+				echo "<tr><td>".htmlspecialchars($line, ENT_QUOTES | ENT_SUBSTITUTE)."</td></tr>";
 			}
 			$entryCount++;
 		}
