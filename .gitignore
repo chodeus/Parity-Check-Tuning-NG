@@ -240,4 +240,5 @@ archives/parity.check.tuning-2021.06.01.plg
 archives/parity.check.tuning-2021.06.04.plg
 archives/parity.check.tuning-2021.06.15.plg
 .claude/
+dist/
 __pycache__/

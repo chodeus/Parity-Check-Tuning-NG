@@ -1,11 +1,24 @@
 #!/bin/bash
-# Usage: pkg_build.sh YYYY.MM.DD[a]
-# Writes archives/parity.check.tuning-<version>.txz, then sets version and sha256 in the manifest.
+# Usage: pkg_build.sh --version YYYY.MM.DD[.N] --branch beta|main [--out DIR]
+# Test builds add their build time to the version: YYYY.MM.DD.N.0<time>
+# Writes <out>/parity.check.tuning-<version>.txz (dist/ by default), then sets version, md5 and the update branch in the manifest.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 name=parity.check.tuning
-version=${1:-}
-[[ "$version" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[a-z]?$ ]] || { echo "usage: pkg_build.sh YYYY.MM.DD[a]" >&2; exit 1; }
+version="" branch="" out=dist
+while [ $# -gt 1 ]; do
+  case "$1" in
+    --version) version=$2 ;;
+    --branch) branch=$2 ;;
+    --out) out=$2 ;;
+    *) break ;;
+  esac
+  shift 2
+done
+[ $# -eq 0 ] && [[ "$version" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)*$ ]] && [[ "$branch" =~ ^[A-Za-z0-9._-]+$ ]] || {
+  echo "usage: pkg_build.sh --version YYYY.MM.DD[.N] --branch beta|main [--out DIR]" >&2
+  exit 1
+}
 
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage" "$name.plg.new"' EXIT
@@ -18,11 +31,12 @@ case "$(tar --version)" in
   *"GNU tar"*) owner=(--owner=0 --group=0 --numeric-owner) ;;
   *) owner=(--uid 0 --gid 0 --uname root --gname root) ;;  # bsdtar (macOS)
 esac
-pkg="archives/$name-$version.txz"
+pkg="$out/$name-$version.txz"
 (cd "$stage/source" && COPYFILE_DISABLE=1 tar "${owner[@]}" --no-xattrs -cJf "$stage/pkg.txz" usr)
-sha256=$(sha256sum "$stage/pkg.txz" | cut -d' ' -f1)
-sed -E -e "s|^(<!ENTITY version \")[^\"]*|\1$version|" -e "s|^(<!ENTITY sha256 \")[^\"]*|\1$sha256|" \
-  -e '/^<!ENTITY md5 /d' "$name.plg" > "$name.plg.new"
+md5=$(md5sum "$stage/pkg.txz" | cut -d' ' -f1)
+sed -E -e "s|^(<!ENTITY version \")[^\"]*|\1$version|" -e "s|^(<!ENTITY md5 \")[^\"]*|\1$md5|" \
+  -e "s|^(<!ENTITY pluginURL \".*/)[^/]+(/&plugin;\.plg\">)$|\1$branch\2|" "$name.plg" > "$name.plg.new"
+mkdir -p -- "$out"
 mv -- "$stage/pkg.txz" "$pkg"
 mv -- "$name.plg.new" "$name.plg"
-echo "built $pkg, sha256 $sha256"
+echo "built $pkg for $branch, md5 $md5"
