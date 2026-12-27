@@ -126,27 +126,13 @@ if ($parityTuningNoBackup) {
 	parityTuningLoggerTesting ("No appdata backupo plugin installed");
 }
 
-// Decide if Docker active
-$parityTuningDockerEnabled = (parse_ini_file('/boot/config/docker.cfg')['DOCKER_ENABLED']??"no")=="yes";
-if (!$parityTuningDockerEnabled) {
-	parityTuningLoggerTesting ("Docker not enabled");
-}
-
-// Decide if experimental mode active (for developing features not yet released.
-
-$parityTuningExperimental = file_exists(PARITY_TUNING_FILE_PREFIX . 'experimental');
-if ($parityTuningExperimental) {
-	parityTuningLoggerTesting ("Experimental mode active");
-}
-
-
 // load some state information into global variables for directly referencing elsewhere.
 // (written as a function to facilitate reloads)
 function loadVars($delay = 0) {
 	global $var;
 	global $parityTuningServer, $parityTuningStarted, $parityTuningPos, $parityTuningSize;
 	global $parityTuningAction, $parityTuningActive, $parityTuningPaused;
-	global $parityTuningCorrecting, $parityTuningErrors, $parityTuningDockerEnabled;
+	global $parityTuningCorrecting, $parityTuningErrors;
 	global $parityTuningDescription;
 	
 	if (! file_exists(PARITY_TUNING_EMHTTP_VAR_FILE)) {		// Protection against running plugin while system initializing so this file not yet created
@@ -195,7 +181,7 @@ function createMarkerFile ($filename) {
 //       ~~~~~~~~~~~~~~~~
 	global $parityTuningAction, $parityTuningCorrecting;
 	if (!file_exists($filename)) {
-		file_put_contents ($filename, date(PARITY_TUNING_DATE_FORMAT, LOCK_EX));
+		file_put_contents ($filename, date(PARITY_TUNING_DATE_FORMAT), LOCK_EX);
 		parityTuningLoggerTesting(parityTuningMarkerTidy($filename) ." created"); 
 //		parityTuningLoggerTesting(parityTuningMarkerTidy($filename)." created to indicate " . actionDescription($parityTuningAction, $parityTuningCorrecting) . " state");
 	}
@@ -346,50 +332,15 @@ function parityTuningPartial() {
 	return ( file_exists(PARITY_TUNING_PARTIAL_FILE));
 }
 
-//	Get a list of docker containers.
-//  If the $status parameter is provided then the list is restricted ones with that status.
-//	Expected values of $status to check for are:
-//		running/up
-//		paused
-//  Returns:
-//		false if none found
-//		array of containers found
-//
-//	TODO:  Do we need to check if array started?
+// Why no partial check can be started now, '' if one can
 
-//       ~~~~~~~~~~~~~~~~~~~
-function dockerContainerList($wantedStatus=null) {
-//       ~~~~~~~~~~~~~~~~~~~
-    global $parityTuningDockerEnabled;
-	$dockerList = [];
-	if ($parityTuningDockerEnabled) {
-		parityTuningLoggerTesting("DockerContainerStatus($wantedStatus)");
-			// Create list of dockers in json format
-		$containersJson=null;
-		$resultCode=null;
-		exec('/usr/bin/docker ps -a --format \'json\'',$containersJson,$resultCode);
-		if ($resultCode != 0) {
-			parityTuningLoggerTesting("dockerContainerList(): failed to get docker list");
-			return false;
-		}
-		file_put_contents (PARITY_TUNING_FILE_PREFIX . 'docker', print_r($containersJson, true));
-		// parityTuningLoggerTesting("containersJson: ".print_r($containersJson,true));
-		parityTuningLoggerTesting("docker count: ".count($containersJson));
-		foreach ($containersJson as $containerJson) {
-			parityTuningLoggerTesting("dockerJson: $containerJson");
-			$container = json_decode($containerJson, true);
-			$name=$container['Names'];
-			$status=$container['Status'];
-			parityTuningLoggerTesting("name: $name, Status:$status");
-			if (is_null($wantedStatus) || $status == $wantedStatus) {
-				// Add to list of dockers to be returned.
-				array_push ($dockerList,$container);
-				// parityTuningLoggerTesting("added docker $name to return value list");
-			}
-		}
-		
-	}
-	return $dockerList;
+function parityTuningPartialObstacle() {
+	global $parityTuningStarted, $parityTuningNoParity, $parityTuningActive, $parityTuningPaused, $parityTuningDescription;
+	if (!$parityTuningStarted) return _('Array must be started to use this assistant');
+	if ($parityTuningNoParity) return _('No Parity disk present');
+	if (file_exists(PARITY_TUNING_RESTART_FILE)) return _('Restart pending');
+	if (!$parityTuningActive) return '';
+	return $parityTuningDescription . ' ' . ($parityTuningPaused ? _('paused') : _('running'));
 }
 
 // Logging functions
@@ -402,7 +353,7 @@ function parityTuningLogger($string) {
 //       ~~~~~~~~~~~~~~~~
   global $parityTuningCfg, $parityTuningServer;	
   $logTarget = $parityTuningCfg['parityTuningLogging'] > 1 ? $parityTuningCfg['parityTuningLogTarget'] : 0;
-  $logName = parityTuningPartial() ? "Parity Problem Assistant" : "Parity Check Tuning NG";
+  $logName = parityTuningPartial() ? "Parity Problems Assistant" : "Parity Check Tuning NG";
   if ($logTarget > 0) {
 	 $line = date(PARITY_TUNING_DATE_FORMAT) . ' ' . $parityTuningServer . " $logName: $string\n";
 	 file_put_contents(PARITY_TUNING_LOG_FILE, $line, FILE_APPEND | LOCK_EX);

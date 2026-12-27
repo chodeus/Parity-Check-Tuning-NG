@@ -81,11 +81,12 @@ check "parity.check cancel adds one line, with Unraid's date and result" "$(hist
 ${ours/|0|0|/|-4|0|}"
 check "and one notification says it was canceled" "$(grep -c 'Parity-Check canceled' "$root/notify.log") $(grep -c 'finished' "$root/notify.log")" "1 0"
 
-# A partial check: the plugin starts it for the Parity Problem Assistant, and it is not listed in the history
+# A partial check: the plugin starts it for the Parity Problems Assistant, and it is not listed in the history
 partial_ends() {  # $1 = Unraid's result, 0 for the end of the disks, -4 for a cancel on the Main page
   array
   echo "$older" > "$root/boot/config/parity-checks.log"
   rm "$flash/parity.check.tuning.scheduled"
+  idle
   plugin partial
   : > "$root/notify.log"
   if [ "$1" = -4 ]; then plugin mdcmd bash nocheck cancel; canceled 1796639400; else var 0 0 1796639400; fi
@@ -98,6 +99,51 @@ partial_ends 0
 plugin monitor
 check "one that runs to the end of the disks is reported once" "$(cut -d'|' -f1 "$root/notify.log")" "Completed partial check (Non-Correcting) "
 check "and the plugin does not add it to the history" "$(history)" "$older"
+array
+plugin partial
+check "none is started while another check runs, and that is said" "$(did) $(find "$flash" -name '*.partial')" "Partial check not started | Scheduled Non-Correcting Parity-Check running "
+array
+sed -i.b 's/STARTED/STOPPED/' "$root/var/local/emhttp/var.ini"
+plugin partial
+check "nor with the array stopped" "$(did)" "Partial check not started | Array must be started to use this assistant"
+array
+idle
+sed -i.b 's/^mdResyncSize=.*/mdResyncSize="0"/' "$root/var/local/emhttp/var.ini"
+disk parity status DISK_NP_DSBL
+plugin partial
+check "nor without a parity disk" "$(did)" "Partial check not started | No Parity disk present"
+for typed in 7,000,000 900000abc 100.5 ''; do
+  array
+  idle
+  setting parityProblemEndSector "$typed"
+  plugin partial
+  check "nor up to '$typed'" "$(did) $(find "$flash" -name '*.partial')" "Partial check not started | Start or end point not valid "
+  setting parityProblemEndSector 100
+  setting parityProblemStartSector "$typed"
+  plugin partial
+  check "nor from there" "$(did)" "Partial check not started | Start or end point not valid"
+done
+
+array
+idle
+setting parityProblemEndSector 1500000
+plugin partial
+setting parityProblemEndSector 100
+plugin partial
+did > /dev/null
+plugin monitor
+check "one that runs is not stopped at the end of one that was refused" "$(did)" ""
+var 1000 800000 0
+plugin monitor
+check "but at its own" "$(did)" "nocheck
+Completed partial check (Non-Correcting) | Range: Sectors 0-1500000 Errors 0"
+idle
+plugin partial
+did > /dev/null
+idle
+setting parityProblemStartSector 800
+plugin partial
+check "the next one has its own range, also when the one before was cancelled just now" "$(did | head -1)" "check nocorrect 800"
 
 restarted() {  # the array is stopped during the check and started again; with "listed", Unraid adds the cancelled check meanwhile
   array

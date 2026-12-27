@@ -126,11 +126,6 @@ switch (strtolower($command)) {
 	//--------------------------------- PHP triggered ----------------------------
 	//						Options triggered by PHP of shell scripts
 	
-	case 'defaults':
-		// reset user configuration to the defaults issued with plugin
-		@copy (PARITY_TUNING_DEFAULTS_FILE,PARITY_TUNING_CFG_FILE);
-		parityTuningLogger(_('Settings reset to default values'));
-		// FALLTHRU
 	case 'config':
 		parityTuningLogger (sprintf( _('Versions: Unraid %s, Plugin %s'),$parityTuningUnraidVersion,substr($parityTuningVersion,0,-1)));
 		parityTuningLogger(_('Configuration'));
@@ -255,7 +250,7 @@ switch (strtolower($command)) {
 				break;
 			} else {
 				// This condition should never happen if things are working as expected
-				parityTuningLogger (_('Inconsisten state information - Restart requested but no progress file'));
+				parityTuningLogger (_('Inconsistent state information - Restart requested but no progress file'));
 				loadVars(30);			// Just in case STARTING is still running
 				parityTuningDeleteFile(PARITY_TUNING_RESTART_FILE);	// Tidy up
 			}
@@ -280,6 +275,8 @@ switch (strtolower($command)) {
 		// Handle monitoring of partial checks (a cancelled one is only tidied up, further down)
 
 		if (parityTuningPartial() && (isArrayOperationActive() || $var['sbSyncExit'] != -4)) {
+			// The range it was started with: the page saves a new one before the plugin can refuse it
+			$parityTuningCfg = array_replace($parityTuningCfg, @parse_ini_file(PARITY_TUNING_PARTIAL_FILE) ?: []);
 			if (isArrayOperationActive()) {
 				$parityTuningSector = $parityTuningPos * 2;
 				if ($parityTuningSector < $parityTuningCfg['parityProblemEndSector']) {
@@ -296,7 +293,7 @@ switch (strtolower($command)) {
 			}
 			suppressMonitorNotification();
 			$runType = ($parityTuningCfg['parityProblemCorrect'] == 0) ? _('Non-Correcting') : _('Correcting');
-			sendNotification(_('Completed partial check ('). $runType . ')',
+			sendNotification(_('Completed partial check') . " ($runType)",
 			parityTuningPartialRange() . ' ' . _('Errors') . ' ' . $var['sbSyncErrs'] );
 			parityTuningDeleteFile (PARITY_TUNING_PARTIAL_FILE);
 			updateCronEntries();
@@ -605,7 +602,17 @@ switch (strtolower($command)) {
 	// Set up partial array parity checks for Parity Problems Assistant mode
 	
     case 'partial':
-		createMarkerFile(PARITY_TUNING_PARTIAL_FILE);	// Create file to indicate partial check
+		// The page can be older than a check that was started meanwhile, which the end sector would then stop
+		$obstacle = parityTuningPartialObstacle() ?: parityTuningPartialRangeFault();
+		if ($obstacle) {
+			sendNotification(_('Partial check not started'), $obstacle, 'warning');
+			break;
+		}
+		$range = '';
+		foreach ($parityTuningCfg as $key => $value) {
+			if (strpos($key, 'parityProblem') === 0) $range .= "$key=\"$value\"\n";
+		}
+		file_put_contents(PARITY_TUNING_PARTIAL_FILE, $range, LOCK_EX);
 		// TODO:  Consider accepting parameters to specify start and end (sector and/or %)
 		parityTuningLoggerTesting('sectors '
 				.$parityTuningCfg['parityProblemStartSector']
@@ -623,7 +630,7 @@ switch (strtolower($command)) {
 		suppressMonitorNotification();
 		parityTuningProgressWrite('PARTIAL');
 		$runType = ($parityTuningCfg['parityProblemCorrect'] == 0) ? _('Non-Correcting') : _('Correcting');
-		sendNotification(_("Partial parity check ($runType)"), parityTuningPartialRange());
+		sendNotification(_('Partial parity check') . " ($runType)", parityTuningPartialRange());
 		break;
 
 	//	------------------------------ Unraid Events --------------------------------------
@@ -836,9 +843,9 @@ end_started:
 						} else {
 							parityTuningLoggerTesting(_('Pausing Automatic parity check configured'));
 							if (isActivePeriod()) {
-								parityTuningLoggerTesting(_('... but in active period so leave running'));
+								parityTuningLoggerTesting('... ' . _('but in active period so leave running'));
 							} else{
-								parityTuningLoggerTesting(_('... outside active period so needs pausing'));
+								parityTuningLoggerTesting('... ' . _('outside active period so needs pausing'));
 								parityTuningPause(_('outside increment window'),$parityTuningCfg['parityTuningNotify']);
 								parityTuningLoggerTesting(_('Pausing automatic parity check'));
 							}
@@ -1054,7 +1061,6 @@ CLI_Status:
 			parityTuningLoggerCLI ('');
 			parityTuningLoggerCLI ('The following are also available for testing purposes only');
 			parityTuningLoggerCLI ('  updatecron      Update cron table entries');
-			parityTuningLoggerCLI ('  defaults        Reset settings to defaults');
 			parityTuningLoggerCLI ('  config          Write current settings to syslog');
 			parityTuningLoggerCLI ('  partial         Start a partial parity check');
 		    parityTuningLoggerCLI ('  history         Display Parity History');
@@ -1531,15 +1537,15 @@ function sendNotification($msg, $desc = '', $type='normal', $link='/Settings/Sch
 	global $parityTuningServer;
     parityTuningLogger (_('Send notification') . ': ' . "$msg: $desc (type=$type link=$link)");
     if ($dynamixCfg['notify']['system'] == "" ) {
-    	parityTuningLogger (_('... but suppressed as system notifications do not appear to be enabled'));
+    	parityTuningLogger ('... ' . _('but suppressed as system notifications do not appear to be enabled'));
     } else {
         $cmd = $docroot. '/webGui/scripts/notify'
-        	 . ' -e ' . (escapeshellarg(parityTuningPartial() ? "Parity Problem Assistant" : "Parity Check Tuning NG"))
+        	 . ' -e ' . (escapeshellarg(parityTuningPartial() ? "Parity Problems Assistant" : "Parity Check Tuning NG"))
         	 . ' -i ' . escapeshellarg($type)
 	    	 . ($link == '' ? '' : ' -l ' . escapeshellarg($link))
 	    	 . ' -s ' . escapeshellarg('[' . $parityTuningServer . "] $msg")
 	         . ($desc == '' ? '' : ' -d ' . escapeshellarg($desc));
-    	parityTuningLoggerTesting (_('... using ') . $cmd);
+    	parityTuningLoggerTesting ('... ' . _('using') . ' ' . $cmd);
     	exec ($cmd);
     }
 }
@@ -1561,7 +1567,7 @@ function sendArrayNotification ($op, $type='normal', $desc=null) {
 	global $parityTuningCfg, $parityTuningDescription;
     parityTuningLoggerTesting("ArrayNotification($op)");
     if ($parityTuningCfg['parityTuningNotify'] == 0) {
-        parityTuningLoggerTesting (_('... but suppressed as notifications do not appear to be enabled for pause/resume'));
+        parityTuningLoggerTesting ('... ' . _('but suppressed as notifications do not appear to be enabled for pause/resume'));
         parityTuningLogger($op . ": " . $parityTuningDescription
     							 	  . parityTuningCompleted());		// Simply log message if not notifying
         return;
@@ -1655,6 +1661,16 @@ function parityTuningInactiveCleanup() {
 	$ret |= parityTuningDeleteFile(PARITY_TUNING_RESTART_FILE);
 	if ($ret) updateCronEntries();
 	return $ret;
+}
+
+// Why the saved range cannot be checked, '' if it can (the page refuses more, see checkStartEnd)
+
+function parityTuningPartialRangeFault() {
+	global $parityTuningCfg;
+	foreach (['parityProblemStartSector', 'parityProblemEndSector'] as $point) {
+		if (!ctype_digit($parityTuningCfg[$point])) return _('Start or end point not valid');
+	}
+	return '';
 }
 
 //  give the range for a partial parity check (in sectors or percent as appropriate)
