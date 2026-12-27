@@ -22,8 +22,9 @@ listing=$(tar --numeric-owner -tvf "$pkg")
 grep -qE ' \./?$' <<<"$listing" && fail "the package lists the root folder"
 awk '$1 ~ /^.....w|^........w/' <<<"$listing" | grep . && fail "writable by others than root"
 grep -vE '^[^ ]+ +(0/0|0 +0 +0) ' <<<"$listing" | grep . && fail "not owned by root"
-for f in event/started "$name.php" "$name.hooks.sh" parity.check.history.php; do
-  [ -x "$stage/usr/local/emhttp/plugins/$name/$f" ] || fail "$f is not executable"
+plugin="$stage/usr/local/emhttp/plugins/$name"
+for f in "$plugin"/event/* "$plugin/$name.php" "$plugin/$name.hooks.sh" "$plugin/parity.check.history.php"; do
+  [ -x "$f" ] || fail "${f#"$plugin"/} is not executable"
 done
 [ "$failed" = 0 ] && echo "ok   $pkg"
 exit "$failed"

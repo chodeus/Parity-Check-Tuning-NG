@@ -5,12 +5,15 @@ set -uo pipefail
 . "$(dirname "$0")/lib.sh"
 text() { cat "$root/$1" 2>/dev/null || echo missing; }
 hooks() { bash "$plugin/parity.check.tuning.hooks.sh" "$1" 2>&1; }
-who() { if grep -q parity.check.tuning.php "$root/usr/local/sbin/mdcmd"; then echo plugin; else echo unraid; fi; }
+own='echo "$*" >/proc/mdcmd'
+who() {
+  case "$(text usr/local/sbin/mdcmd)" in "$own") echo unraid ;; *parity.check.tuning.php*) echo plugin ;; *) echo broken ;; esac
+}
 
 boot() {  # a fresh boot, with the plugin's files unpacked; $1 is where this Unraid keeps its history script
   server
   history="usr/local/emhttp/plugins/dynamix/$1"
-  echo 'echo "$*" >/proc/mdcmd' > "$root/usr/local/sbin/mdcmd"
+  echo "$own" > "$root/usr/local/sbin/mdcmd"
   echo "Unraid's history script" > "$root/$history"
 }
 
@@ -23,7 +26,7 @@ for place in scripts/parity_history include/ParityHistory.php; do
   hooks install >/dev/null
   hooks install >/dev/null
   check "$place: removing after two updates succeeds" "$(hooks remove; echo $?)" 0
-  check "$place: remove puts Unraid's mdcmd back" "$(text usr/local/sbin/mdcmd)" 'echo "$*" >/proc/mdcmd'
+  check "$place: remove puts Unraid's mdcmd back" "$(who)" unraid
   check "$place: remove puts Unraid's history script back" "$(text "$history")" "Unraid's history script"
 done
 
@@ -42,7 +45,7 @@ for action in install remove; do
   for f in "$root/usr/local/sbin/mdcmd" "$root/$history"; do mv "$f" "$f.orig"; done
   check "with both files missing and only the .orig left, $action succeeds" "$(hooks $action; echo $?)" 0
   if [ "$action" = install ]; then hooks remove; fi
-  check "and Unraid's mdcmd is back after remove" "$(text usr/local/sbin/mdcmd)" 'echo "$*" >/proc/mdcmd'
+  check "and Unraid's mdcmd is back after remove" "$(who)" unraid
   check "and Unraid's history script too" "$(text "$history")" "Unraid's history script"
 done
 
