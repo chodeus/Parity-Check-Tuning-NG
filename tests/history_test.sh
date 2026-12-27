@@ -56,13 +56,7 @@ page() {
   ended=$(php -r 'echo str_replace([".0", "."], ["  ", " "], gmdate("Y.M.d H:i:s", $argv[1]));' "$ended")
   if [ "$(tail -n 1 "$log" | cut -d'|' -f1)" != "$ended" ]; then echo "$ended|400|110.1 MB/s|-4|0|check P|1000000" >> "$log"; fi
 }
-# Something that goes on while the plugin waits, instead of the wait
-during_waits() {
-  { declare -p root; declare -f page; echo "$1"; } > "$root/wait.sh"
-  # shellcheck disable=SC2016
-  sed -i.b 's#min(0, \$delay)#exec("bash '"$root"'/wait.sh")#' "$plugin/parity.check.tuning.helpers.php"
-  grep -q wait.sh "$plugin/parity.check.tuning.helpers.php" || { echo "FAIL nothing goes on during the waits"; failed=1; }
-}
+began() { var 1000 500000 0; sed -i.b "s/^sbSynced=.*/sbSynced=\"$1\"/" "$root/var/local/emhttp/var.ini"; }
 canceled() { var 0 0 "$1"; sed -i.b 's/^sbSyncExit=.*/sbSyncExit="-4"/' "$root/var/local/emhttp/var.ini"; }
 
 # parity.check cancel: the mdcmd in use is the plugin's, which is told of the command before Unraid is, and Unraid takes a while
@@ -116,7 +110,7 @@ restarted() {  # the array is stopped during the check and started again; with "
   canceled "${ended:-$(date +%s)}"
   plugin stopped
   if [ "$1" != unlisted ]; then page; fi
-  if [ "$1" = open ]; then during_waits page; fi
+  if [ "$1" = open ]; then during_waits "$(declare -f page); page"; fi
   did > /dev/null
   plugin starting
   plugin started
@@ -142,6 +136,9 @@ plugin stopped
 plugin starting
 plugin monitor
 did > /dev/null
+check "meanwhile the command line says what is to come" "$(parity_check status; parity_check check)$(did)" "Status: Restart pending
+using scheduled mode of nocorrect
+Status: Restart pending"
 plugin started
 check "a check is continued after an array stop and start that take long" "$(did | head -1)" "check NOCORRECT 1000000"
 plugin stopping
@@ -150,6 +147,10 @@ plugin stopped
 plugin starting
 plugin stopped
 check "an array that did not start leaves nothing behind but the restart" "$(find "$flash" -name '*.st*ing' -o -name '*.restart')" "$flash/parity.check.tuning.restart"
+plugin starting; plugin stopping; plugin stopped; plugin starting
+did > /dev/null
+plugin started
+check "one stopped again before the check could continue keeps the place as well" "$(did | head -1)" "check NOCORRECT 1000000"
 
 array
 setting parityTuningRestart 1
@@ -162,6 +163,75 @@ plugin starting
 did > /dev/null
 plugin started
 check "a check is not continued with a new disk in the array" "$(did)" "Scheduled Non-Correcting Parity-Check will not be restarted | Detected a change to the disk configuration"
+
+array
+setting parityTuningRestart 1
+plugin monitor
+plugin stopping
+canceled "$(date +%s)"
+plugin stopped
+disk disk1 id another
+plugin starting
+began "$(date +%s)"
+sed -i.b 's/check P/recon D1/' "$root/var/local/emhttp/var.ini"
+plugin started
+plugin monitor
+var 0 0 "$(($(date +%s) + 60))"
+sed -i.b -e 's/check P/recon D1/' -e "s/^sbSynced=.*/sbSynced=\"$(date +%s)\"/" "$root/var/local/emhttp/var.ini"
+plugin monitor
+check "the rebuild of a disk replaced during a check has its own end" "$(history | cut -d'|' -f6,10) $(grep -c 'finished' "$root/notify.log")" "recon D1|Parity Sync/Data Rebuild 1"
+
+# What started a check, also if the plugin pauses it before the monitor has seen it
+for first in event check; do  # Unraid starts the check around the same time as this event
+  array
+  rm "$flash/parity.check.tuning.scheduled"
+  setting parityTuningAutomatic 1
+  outside
+  touch "$root/boot/config/forcesync"
+  idle
+  plugin starting
+  if [ $first = check ]; then var 1000 500000 0; fi
+  plugin array_started
+  var 1000 500000 0
+  plugin started
+  plugin monitor
+  idle
+  plugin monitor
+  check "an automatic check paused at the array start is listed as one ($first first)" "$(history | cut -d'|' -f10)" "Automatic Non-Correcting Parity-Check"
+done
+array
+var 0 500000 1796637600
+plugin resume
+idle
+plugin monitor
+check "a scheduled one that was paused before the plugin knew of it is listed as scheduled" "$(history | cut -d'|' -f10)" "Scheduled Non-Correcting Parity-Check"
+array
+rm "$flash/parity.check.tuning.scheduled"
+mover_starts /bin/bash /usr/local/sbin/mover
+plugin monitor
+idle
+plugin monitor
+check "a check started while mover runs is listed as a manual one" "$(history | cut -d'|' -f10)" "Manual Non-Correcting Parity-Check"
+array
+rm "$flash/parity.check.tuning.scheduled"
+setting parityTuningRestart 1
+plugin stopping
+canceled "$(date +%s)"
+plugin stopped; plugin starting; plugin started
+var 0 0 "$(($(date +%s) + 60))"
+plugin monitor
+check "and so is one with an array stop just after its start" "$(history | cut -d'|' -f10)" "Manual Non-Correcting Parity-Check"
+
+# From 08:00 to 10:00 and from 12:00 to 13:00
+for kind in scheduled manual; do
+  array
+  if [ $kind = manual ]; then rm "$flash/parity.check.tuning.scheduled"; fi
+  plugin monitor
+  var 0 500000 1796637600; plugin monitor
+  began 1796644800; plugin monitor
+  var 0 0 1796648400; sed -i.b 's/^sbSynced=.*/sbSynced="1796644800"/' "$root/var/local/emhttp/var.ini"; plugin monitor
+  check "a $kind check paused with Unraid's own button ran for 3 of 5 hours" "$(history | cut -d'|' -f2,8,9)" "10800|18000|2"
+done
 
 array
 setting parityTuningRestart 1

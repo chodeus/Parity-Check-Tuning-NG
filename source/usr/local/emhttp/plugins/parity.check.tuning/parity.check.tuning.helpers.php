@@ -401,14 +401,16 @@ function dockerContainerList($wantedStatus=null) {
 function parityTuningLogger($string) {  
 //       ~~~~~~~~~~~~~~~~
   global $parityTuningCfg, $parityTuningServer;	
-  $logTarget = $parityTuningCfg['parityTuningLogTarget'];
+  $logTarget = $parityTuningCfg['parityTuningLogging'] > 1 ? $parityTuningCfg['parityTuningLogTarget'] : 0;
   $logName = parityTuningPartial() ? "Parity Problem Assistant" : "Parity Check Tuning NG";
   if ($logTarget > 0) {
 	 $line = date(PARITY_TUNING_DATE_FORMAT) . ' ' . $parityTuningServer . " $logName: $string\n";
 	 file_put_contents(PARITY_TUNING_LOG_FILE, $line, FILE_APPEND | LOCK_EX);
   }
   if ($logTarget < 2)  {
-	shell_exec('logger -t ' . escapeshellarg($logName) . ' ' . escapeshellarg($string));
+	openlog($logName, 0, LOG_USER);
+	syslog(LOG_NOTICE, $string);
+	closelog();		// the web server goes on to other pages
   }
 }
 

@@ -167,21 +167,34 @@ printf '[notify]\nsystem=""\n' > "$root/boot/config/plugins/dynamix/dynamix.cfg"
 plugin resume
 check "and not on one where they are switched off" "$(did)" "check resume"
 check "with the default settings the log on the flash drive is not used" "$(find "$flash" -name '*.log')" ""
+setting parityTuningLogTarget 1; setting parityTuningLogging 1
+plugin pause
+check "nor with the choice for it of an older version, which only the Testing level offers" "$(find "$flash" -name '*.log')" ""
+setting parityTuningLogging 2
+plugin status
+check "with that level it is" "$(find "$flash" -name '*.log')" "$flash/parity.check.tuning.log"
 
-array
-rm "$flash/parity.check.tuning.scheduled"
-setting parityTuningHeat 1
-inside
-plugin monitor
-mover_starts /bin/bash /usr/local/sbin/mover
-plugin monitor
-mover_ends
-plugin monitor
-disk disk1 temp 42; plugin monitor; plugin monitor
-disk disk1 temp 30; plugin monitor; plugin monitor
-check "what the plugin does to a manual check is not taken for something done by hand" "$(grep Manually "$root/syslog")" ""
-"$root/bin/mdcmd" nocheck PAUSE; plugin monitor; plugin monitor
-"$root/bin/mdcmd" check resume; plugin monitor; plugin monitor
-check "a pause and a resume by hand are logged once each" "$(grep -o 'Manually.*' "$root/syslog")" "Manually paused
+for kind in manual scheduled; do
+  array
+  if [ $kind = manual ]; then rm "$flash/parity.check.tuning.scheduled"; fi
+  setting parityTuningHeat 1
+  inside
+  plugin monitor
+  mover_starts /bin/bash /usr/local/sbin/mover
+  plugin monitor
+  mover_ends
+  plugin monitor
+  disk disk1 temp 42; plugin monitor; plugin monitor
+  disk disk1 temp 30; plugin monitor; plugin monitor
+  check "what the plugin does to a $kind check is not taken for something done by hand" "$(grep Manually "$root/syslog")" ""
+  "$root/bin/mdcmd" nocheck PAUSE; plugin monitor; plugin monitor
+  "$root/bin/mdcmd" check resume; plugin monitor; plugin monitor
+  check "a pause and a resume by hand are logged once each" "$(grep -o 'Manually.*' "$root/syslog")" "Manually paused
 Manually resumed"
+done
+# The hook records a pause before Unraid gets it, and cron can start the monitor in the same second
+plugin mdcmd crond nocheck PAUSE
+during_waits "\"$root/bin/mdcmd\" nocheck PAUSE"
+plugin monitor
+check "nor is one that the plugin is in the middle of" "$(grep -c Manually "$root/syslog")" 2
 exit "$failed"

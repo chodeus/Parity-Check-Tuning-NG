@@ -21,7 +21,7 @@ server() {
   cp -R "$source" "$plugins/"
   local f
   for f in "$plugin"/*.php "$plugin"/*.sh; do
-    moved < "$source/${f##*/}" | sed -E 's#sleep ?\(#min(0, #' > "$f"
+    moved < "$source/${f##*/}" | sed -E -e 's#sleep ?\(#min(0, #' -e "s#syslog\(LOG_NOTICE, (.*)\);#file_put_contents('$root/syslog', \1 . \"\\n\", FILE_APPEND);#" > "$f"
   done
   echo 'version="7.2.3"' > "$root/etc/unraid-version"
   # What the plugin uses of Unraid's own PHP
@@ -76,8 +76,6 @@ SH
   mkdir "$root/sbin"
   printf '#!/bin/bash\necho "shutdown $*" >> "%s"\n' "$root/mdcmd.log" > "$root/sbin/shutdown"
   printf '#!/bin/bash\n' > "$root/usr/local/sbin/update_cron"
-  # shellcheck disable=SC2016
-  printf '#!/bin/bash\necho "$3" >> "%s"\n' "$root/syslog" > "$root/bin/logger"
   chmod +x "$root"/sbin/* "$root"/usr/local/sbin/* "$root"/bin/* "$root/usr/local/emhttp/webGui/scripts/notify"
 }
 var() {  # mdResync, mdResyncPos, sbSynced2; the operation began on 2026 Dec 7 at 08:00 UTC
@@ -98,3 +96,10 @@ hours() { setting parityTuningResumeHour "$1"; setting parityTuningResumeMinute 
 hour() { echo $(((10#$(TZ=UTC date +%H) + $1) % 24)); }
 inside() { hours "$(hour 23)" "$(hour 2)"; }
 outside() { rm -f "$flash/parity.check.tuning.increment"; hours 0 0; }
+# Something that goes on while the plugin waits, instead of the wait
+during_waits() {
+  { declare -p root; echo "$1"; } > "$root/wait.sh"
+  # shellcheck disable=SC2016
+  sed -i.b 's#min(0, \$delay)#exec("bash '"$root"'/wait.sh")#' "$plugin/parity.check.tuning.helpers.php"
+  grep -q wait.sh "$plugin/parity.check.tuning.helpers.php" || { echo "FAIL nothing goes on during the waits"; failed=1; }
+}

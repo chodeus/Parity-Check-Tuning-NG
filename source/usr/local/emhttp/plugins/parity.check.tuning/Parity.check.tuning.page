@@ -659,7 +659,7 @@ _(Pause array operations while appdata backup or restore running)_:
   </select>
 
 :parity_tune_background_plug:
-> This option is only relevant if you have enabled the Settings->System Notifications option (higly recommended).
+> This option is only relevant if you have enabled the Settings->System Notifications option (highly recommended).
 >
 > Setting this option to <strong>Yes</strong> means that you will be sent a notification every
 > time a background task such as Appdata Backup or mover starts or completes. If this option
