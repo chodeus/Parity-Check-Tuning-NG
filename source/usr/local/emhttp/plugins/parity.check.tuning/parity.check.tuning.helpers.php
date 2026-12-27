@@ -181,7 +181,7 @@ function createMarkerFile ($filename) {
 //       ~~~~~~~~~~~~~~~~
 	global $parityTuningAction, $parityTuningCorrecting;
 	if (!file_exists($filename)) {
-		file_put_contents ($filename, date(PARITY_TUNING_DATE_FORMAT, LOCK_EX));
+		file_put_contents ($filename, date(PARITY_TUNING_DATE_FORMAT), LOCK_EX);
 		parityTuningLoggerTesting(parityTuningMarkerTidy($filename) ." created"); 
 //		parityTuningLoggerTesting(parityTuningMarkerTidy($filename)." created to indicate " . actionDescription($parityTuningAction, $parityTuningCorrecting) . " state");
 	}
@@ -330,6 +330,17 @@ function actionDescription($action, $correcting = null, $trigger = null, $active
 function parityTuningPartial() {
 //       ~~~~~~~~~~~~~~~~~~~
 	return ( file_exists(PARITY_TUNING_PARTIAL_FILE));
+}
+
+// Why no partial check can be started now, '' if one can
+
+function parityTuningPartialObstacle() {
+	global $parityTuningStarted, $parityTuningNoParity, $parityTuningActive, $parityTuningPaused, $parityTuningDescription;
+	if (!$parityTuningStarted) return _('Array must be started to use this assistant');
+	if ($parityTuningNoParity) return _('No Parity disk present');
+	if (file_exists(PARITY_TUNING_RESTART_FILE)) return _('Restart pending');
+	if (!$parityTuningActive) return '';
+	return $parityTuningDescription . ' ' . ($parityTuningPaused ? _('paused') : _('running'));
 }
 
 // Logging functions

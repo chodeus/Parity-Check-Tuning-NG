@@ -101,7 +101,28 @@ check "one that runs to the end of the disks is reported once" "$(cut -d'|' -f1 
 check "and the plugin does not add it to the history" "$(history)" "$older"
 array
 plugin partial
-check "none is started while another check runs, and that one is left alone" "$(did) $(find "$flash" -name '*.partial')" " "
+check "none is started while another check runs, and that is said" "$(did) $(find "$flash" -name '*.partial')" "Partial check not started | Scheduled Non-Correcting Parity-Check running "
+
+array
+idle
+setting parityProblemEndSector 1500000
+plugin partial
+setting parityProblemEndSector 100
+plugin partial
+did > /dev/null
+plugin monitor
+check "one that runs is not stopped at the end of one that was refused" "$(did)" ""
+var 1000 800000 0
+plugin monitor
+check "but at its own" "$(did)" "nocheck
+Completed partial check (Non-Correcting) | Range: Sectors 0-1500000 Errors 0"
+idle
+plugin partial
+did > /dev/null
+idle
+setting parityProblemStartSector 800
+plugin partial
+check "the next one has its own range, also when the one before was cancelled just now" "$(did | head -1)" "check nocorrect 800"
 
 restarted() {  # the array is stopped during the check and started again; with "listed", Unraid adds the cancelled check meanwhile
   array

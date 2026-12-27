@@ -275,6 +275,8 @@ switch (strtolower($command)) {
 		// Handle monitoring of partial checks (a cancelled one is only tidied up, further down)
 
 		if (parityTuningPartial() && (isArrayOperationActive() || $var['sbSyncExit'] != -4)) {
+			// The range it was started with: the page saves a new one before the plugin can refuse it
+			$parityTuningCfg = array_replace($parityTuningCfg, @parse_ini_file(PARITY_TUNING_PARTIAL_FILE) ?: []);
 			if (isArrayOperationActive()) {
 				$parityTuningSector = $parityTuningPos * 2;
 				if ($parityTuningSector < $parityTuningCfg['parityProblemEndSector']) {
@@ -601,11 +603,16 @@ switch (strtolower($command)) {
 	
     case 'partial':
 		// The page can be older than a check that was started meanwhile, which the end sector would then stop
-		if (!$parityTuningStarted || $parityTuningNoParity || isArrayOperationActive()) {
-			parityTuningLogger(_('Partial check not started as the array is not ready for one'));
+		$obstacle = parityTuningPartialObstacle();
+		if ($obstacle) {
+			sendNotification(_('Partial check not started'), $obstacle, 'warning');
 			break;
 		}
-		createMarkerFile(PARITY_TUNING_PARTIAL_FILE);	// Create file to indicate partial check
+		$range = '';
+		foreach ($parityTuningCfg as $key => $value) {
+			if (strpos($key, 'parityProblem') === 0) $range .= "$key=\"$value\"\n";
+		}
+		file_put_contents(PARITY_TUNING_PARTIAL_FILE, $range, LOCK_EX);
 		// TODO:  Consider accepting parameters to specify start and end (sector and/or %)
 		parityTuningLoggerTesting('sectors '
 				.$parityTuningCfg['parityProblemStartSector']

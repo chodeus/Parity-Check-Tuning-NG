@@ -35,10 +35,8 @@ else:
 ?>
 <? 
 loadVars(0);
-if ($parityTuningNoParity)     echo "<p class='notice'>" . _('No Parity disk present') . ".</p>";
-if ($parityTuningActive)   echo "<p class='notice'>" . $parityTuningDescription . ' ' .  ($parityTuningPaused ? _('paused') : _('running')) . "</p>"; 
-loadVars(0);
-if ($var['mdState'] != 'STARTED') echo "<p class='notice'>" . _('Array must be started to use this assistant') . "</p>";
+$obstacle = parityTuningPartialObstacle();
+if ($obstacle) echo "<p class='notice'>$obstacle</p>";
 
 ?>
 
@@ -55,8 +53,7 @@ $(function() {
 
 $(document).ready(function(){
   var oForm = document.getElementById('parityProblemPage');
-  var active = <?=$parityTuningActive?"true":"false"?>;
-  var isDisabled = active || noParity || <?=$parityTuningStarted ? 'false' : 'true'?>;
+  var isDisabled = <?=$obstacle ? 'true' : 'false'?>;
   oForm.parityProblemType.disabled         = isDisabled;
   oForm.parityProblemStartSector.disabled  = isDisabled;  
   oForm.parityProblemStartPercent.disabled = isDisabled;  
@@ -66,7 +63,7 @@ $(document).ready(function(){
   document.getElementById('Apply').disabled = isDisabled;
   setProblemType(oForm);
   // TODO: Investigate whether there is a more elegant/efficient solution than forcing page refreshes?
-  if (active) setTimeout(refreshPage, 1000 * 30);
+  if (isDisabled && !noParity) setTimeout(refreshPage, 1000 * 30);
 });
 
 function refreshPage() {
@@ -87,7 +84,16 @@ function setProblemType(form) {
     }
 }
 
+// The check runs from sector to sector, and the size of the disk can have changed since they were saved
+
+function percentToSectors(form) {
+    var sectors = function(percent) { return parseFloat(percent) / 100 * totalSectors; };
+    updateIfChanged(form.parityProblemStartSector, Math.floor(sectors(form.parityProblemStartPercent.value)));
+    updateIfChanged(form.parityProblemEndSector, Math.ceil(sectors(form.parityProblemEndPercent.value)));
+}
+
 function checkStartEnd(form) {
+    if (form.parityProblemType.value == "percent") percentToSectors(form);
     var firstSector = parseInt(form.parityProblemStartSector.value);
     var lastSector  = parseInt(form.parityProblemEndSector.value);
     if (!(firstSector >= 0 && lastSector >= 0)) {
@@ -125,8 +131,6 @@ function updateIfChanged(fld, newVal) {
 function changeProblemStartPercent(form) {
     var v1 = ((parseFloat(form.parityProblemStartPercent.value)) + 0.049).toFixed(1);
     updateIfChanged (form.parityProblemStartPercent, v1);
-    var v2 = Math.floor(parseFloat(v1)/100 * totalSectors);
-    updateIfChanged (form.parityProblemStartSector, v2);
     checkStartEnd(form);
 }
 
@@ -140,8 +144,6 @@ function changeProblemEndSector(form) {
 function changeProblemEndPercent(form) {
     var v1 = ((parseFloat(form.parityProblemEndPercent.value)) + 0.049).toFixed(1); 
     updateIfChanged (form.parityProblemEndPercent, v1);
-    var v2 = Math.ceil(v1/100 * totalSectors);
-    updateIfChanged (form.parityProblemEndSector, v2);
     checkStartEnd(form);
 }
 

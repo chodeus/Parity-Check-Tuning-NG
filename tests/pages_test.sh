@@ -108,22 +108,30 @@ check "and says nothing when it is set to No" "$(increments 'change("parityTunin
 array; webgui; idle
 check "a partial check can be started" "$(problems 'apply(); say(ids.Apply.disabled, form.parityProblemType.value)')" "saved
 false sector"
-setting parityProblemType percent
-check "the method is the one last used" "$(problems 'say(form.parityProblemType.value, ids.parityProblemSectorStart.style.display)')" "percent none"
 check "one sector is enough" "$(problems 'form.parityProblemStartSector.value = "100"; apply()')" "saved"
 check "an end before the start is refused" "$(problems 'form.parityProblemStartSector.value = "200"; apply()')" "error: End point too small The end point must not be before the start.
 not saved"
 check "as is one after the end of the disk" "$(problems 'form.parityProblemEndSector.value = "2000001"; apply()')" "error: End point too large The end point has been set to more than the size of the disk.
 not saved"
-check "and no end" "$(problems 'change("parityProblemEndPercent", ""); apply()')" "error: Start or end point missing Both points must be numbers.
-error: Start or end point missing Both points must be numbers.
+check "and no end" "$(problems 'form.parityProblemEndSector.value = ""; apply()')" "error: Start or end point missing Both points must be numbers.
+not saved"
+setting parityProblemType percent; setting parityProblemStartPercent 50.0; setting parityProblemEndPercent 60.0
+check "the method is the one last used" "$(problems 'say(form.parityProblemType.value, ids.parityProblemSectorStart.style.display)')" "percent none"
+check "percentages are those of the disk that is there now" "$(problems 'apply(); say(form.parityProblemStartSector.value, form.parityProblemEndSector.value)')" "saved
+1000000 1200000"
+check "and have to be numbers too" "$(problems 'form.parityProblemEndPercent.value = ""; apply()')" "error: Start or end point missing Both points must be numbers.
 not saved"
 var 1000 500000 0
 check "none can be started during a check" "$(problems 'say(ids.Apply.disabled)')" "reloads
 true"
 idle
+touch "$flash/parity.check.tuning.restart"
+check "nor while one still has to continue" "$(problems 'say(ids.Apply.disabled)')$(grep -o '~Restart pending~' "$root/page.html")" "reloads
+true~Restart pending~"
+rm "$flash/parity.check.tuning.restart"
 sed -i.b 's/STARTED/STOPPED/' "$root/var/local/emhttp/var.ini"
-check "nor while the array is stopped" "$(problems 'say(ids.Apply.disabled)')" true
+check "nor while the array is stopped" "$(problems 'say(ids.Apply.disabled)')" "reloads
+true"
 var 0 0 0
 sed -i.b 's/^mdResyncSize=.*/mdResyncSize="0"/' "$root/var/local/emhttp/var.ini"
 disk parity status DISK_NP_DSBL
