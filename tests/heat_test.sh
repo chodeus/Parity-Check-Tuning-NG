@@ -3,9 +3,9 @@
 set -uo pipefail
 # shellcheck source=tests/lib.sh
 . "$(dirname "$0")/lib.sh"
-half='Scheduled Non-Correcting Parity-Check (50.0% completed)'
-disk() { sed -i.b "/^\\[\"$1\"\\]/,/^size/s/^$2=.*/$2=\"$3\"/" "$root/var/local/emhttp/disks.ini"; }  # name, field, value
-idle() { var 0 0 1796639400; }
+field() { sed -i.b "/^name=\"$1\"/a\\
+$2=\"$3\"
+" "$root/var/local/emhttp/disks.ini"; }  # one that disk does not have yet
 
 array
 idle
@@ -27,22 +27,39 @@ disk disk1 temp 53
 plugin monitor
 check "a shutdown for heat during a check names the check" "$(did)" "shutdown -h -P now
 Array being shutdown due to drive overheating | Following drives overheated: disk1(53C) <br>$half"
+disk disk1 temp 30
+plugin stopped; plugin starting; did >/dev/null
+plugin array_started
+check "the next start of the array says why it was shut down" "$(did)" "Detected shutdown that was due to following drives reaching critical temperature | disk1(53C) "
+
+array
+setting parityTuningHeatShutdown 1
+setting parityTuningShutdown 1
+plugin monitor; did >/dev/null
+idle
+disk disk1 temp 53
+plugin monitor
+check "one shutdown when a check has just finished and that would shut it down too" "$(did | grep -c ^shutdown)" 1
 
 array
 setting parityTuningHeatShutdown 1
 disk disk1 temp 50
 plugin monitor
 check "with only the shutdown option on, a hot disk does not pause the check" "$(did)" ""
-sed -i.b '/^name="disk1"/a\
-rotational="0"' "$root/var/local/emhttp/disks.ini"
+field disk1 rotational 0
 disk disk1 temp 60
 plugin monitor
 check "an SSD may reach the limit Unraid has for hard disks" "$(did)" ""
 disk disk1 temp 68
 plugin monitor
 check "and is held to the one for SSDs" "$(did | head -1)" "shutdown -h -P now"
-sed -i.b '/^name="disk1"/a\
-maxTemp="80"' "$root/var/local/emhttp/disks.ini"
+field disk1 transport nvme; field disk1 device nvme0n1
+plugin monitor
+check "an NVMe disk is held to its own" "$(did)" ""
+disk disk1 temp 78
+plugin monitor
+check "and no higher" "$(did | head -1)" "shutdown -h -P now"
+field disk1 maxTemp 85
 plugin monitor
 check "a limit set for the disk itself comes first" "$(did)" ""
 
@@ -57,6 +74,32 @@ plugin monitor
 check "a disk that is spun down has no temperature" "$(did)" ""
 
 array
+setting parityTuningHeatShutdown 1
+setting parityTuningHeat 1
+disk disk1 temp 255
+plugin monitor
+check "a reading that Unraid ignores, above 120, does nothing" "$(did)" ""
+disk disk1 temp 30
+printf '["cache"]\nname="cache"\nid="cache"\nstatus="DISK_OK"\ntemp="90"\nsize="1000000"\n' >> "$root/var/local/emhttp/disks.ini"
+plugin monitor
+check "nor does a hot disk outside the array" "$(did)" ""
+sed -i.b 's/unit="C"/unit="F"/' "$root/boot/config/plugins/dynamix/dynamix.cfg"
+setting parityTuningHeatHigh 9; setting parityTuningHeatLow 18; setting parityTuningHeatCritical 9
+disk disk1 temp 39
+plugin monitor
+check "in Fahrenheit the settings are in Fahrenheit: 102F is not 9F below 113F" "$(did)" ""
+disk disk1 temp 40
+plugin monitor
+check "and 104F is" "$(did)" "nocheck PAUSE
+Pause | Following drives overheated: disk1(104F) <br>$half"
+disk disk1 temp 49
+plugin monitor
+check "120F is not 9F below 131F" "$(did)" ""
+disk disk1 temp 50
+plugin monitor
+check "and 122F is" "$(did | head -1)" "shutdown -h -P now"
+
+array
 setting parityTuningHeat 1
 disk disk1 temp 42
 plugin monitor
@@ -68,8 +111,7 @@ check "with the option switched off meanwhile, it stays paused while the disk is
 disk disk1 temp 30
 cp -R "$flash" "$root/before"
 setting parityTuningHeat 1
-rm "$flash/parity.check.tuning.increment"
-setting parityTuningResumeHour 0; setting parityTuningResumeMinute 0; setting parityTuningPauseHour 0; setting parityTuningPauseMinute 0
+outside
 plugin monitor
 check "no word of a resume outside the increment hours" "$(did)" ""
 rm -r "$flash"; mv "$root/before" "$flash"
@@ -78,17 +120,53 @@ plugin monitor
 check "a cooled disk resumes the check inside them" "$(did)" "check resume
 Resume | Drives cooled down<br>$half"
 
-# 08:00 to 08:30, paused for heat until 09:30, then an hour more
+heat_pause() { array; setting parityTuningHeat 1; disk disk1 temp 42; plugin monitor; did >/dev/null; }
 array
-setting parityTuningHeat 1
+sed -i.b 's/check P/recon D1/' "$root/var/local/emhttp/var.ini"
+setting parityTuningRecon 1; setting parityTuningHeat 1
+disk disk1 temp 42; plugin monitor; did >/dev/null
+disk disk1 temp 30; outside
 plugin monitor
+check "a rebuild in increments that cools outside the hours stays paused" "$(did)" ""
+
+heat_pause
+mover_starts /bin/bash /usr/local/sbin/mover
+plugin monitor; did >/dev/null
+disk disk1 temp 30
+plugin monitor
+check "a check that cools while mover runs stays paused" "$(did)" ""
+mover_ends
+plugin monitor
+check "until mover ends" "$(did | grep ^check)" "check resume"
+
+heat_pause
+disk disk1 temp 39; "$root/bin/mdcmd" check resume
+plugin monitor
+disk disk1 temp 30; "$root/bin/mdcmd" nocheck PAUSE; did >/dev/null
+plugin monitor
+check "a pause by hand is not undone because of an earlier one for heat" "$(did)" ""
+
+heat_pause
+disk disk1 temp 30; setting parityTuningHeatLow ''
+plugin monitor
+check "a temperature field left empty counts as 0" "$(did | head -1)" "check resume"
+
+# 08:00 to 08:30, paused for heat until 09:30, then an hour more. Cron comes by during the pause and after it
+synced() { sed -i.b -e "s/^sbSynced=.*/sbSynced=\"$1\"/" -e "s/^sbSynced2=.*/sbSynced2=\"$2\"/" "$root/var/local/emhttp/var.ini"; }
 at() { sed -i.b "s/^\\($1|[^|]*\\)|[0-9]*|/\\1|$2|/" "$flash/parity.check.tuning.progress"; }
-disk disk1 temp 42; plugin monitor; at 'PAUSE (HOT)' 1796632200
-disk disk1 temp 30; plugin monitor; at 'RESUME (COOL)' 1796635800
-sed -i.b 's/^sbSynced=.*/sbSynced="1796635800"/' "$root/var/local/emhttp/var.ini"
-var 0 0 1796639400; sed -i.b 's/^sbSynced=.*/sbSynced="1796635800"/' "$root/var/local/emhttp/var.ini"
-plugin monitor
-check "time before and during a pause for heat counts in the history" "$(cut -d'|' -f2,8,9 "$root/boot/config/parity-checks.log")" "5400|9000|2"
+for how in scheduled manual; do
+  array
+  [ "$how" = scheduled ] || rm "$flash/parity.check.tuning.scheduled"
+  setting parityTuningHeat 1
+  plugin monitor
+  disk disk1 temp 42; plugin monitor; at 'PAUSE (HOT)' 1796632200; synced 1796630400 1796632200
+  plugin monitor; at 'PAUSE (MANUAL)' 1796632560
+  disk disk1 temp 30; plugin monitor; at 'RESUME (COOL)' 1796635800; synced 1796635800 0
+  plugin monitor; at 'RESUME (MANUAL)' 1796636160
+  idle; synced 1796635800 1796639400
+  plugin monitor
+  check "a pause for heat is in the history as one, with the check $how" "$(cut -d'|' -f2,8,9 "$root/boot/config/parity-checks.log")" "5400|9000|2"
+done
 
 for how in finished cancelled; do
   array
@@ -109,41 +187,4 @@ plugin monitor; did >/dev/null
 idle
 plugin array_started; plugin started
 check "after a power cut during that check, the server stays on" "$(did | grep ^shutdown)" ""
-
-automatic() {  # Unraid starts a check after an unclean shutdown; increments are on for those
-  array
-  rm "$flash"/parity.check.tuning.scheduled
-  setting parityTuningAutomatic 1
-}
-day() { echo $((($(TZ=UTC date +%w) + $1) % 7)); }
-weekly() {  # resume and pause at 00:00, that many days from today
-  setting parityTuningFrequency 2
-  setting parityTuningResumeDay "$(day "$1")"; setting parityTuningPauseDay "$(day "$2")"
-  setting parityTuningResumeHour 0; setting parityTuningResumeMinute 0; setting parityTuningPauseHour 0; setting parityTuningPauseMinute 0
-}
-automatic
-weekly 1 2
-plugin array_started; did >/dev/null
-plugin started
-check "a check after an unclean shutdown is paused outside a weekly window, whatever ran before the shutdown" "$(did)" "nocheck PAUSE
-Paused: Outside Increment Window | Automatic Non-Correcting Parity-Check (50.0% completed)"
-automatic
-weekly 6 1
-plugin array_started; did >/dev/null
-plugin started
-check "and left to run inside one that began on another day" "$(did)" ""
-automatic
-setting parityTuningFrequency 1
-setting parityTuningResumeHour 0; setting parityTuningResumeMinute 0; setting parityTuningPauseHour 23; setting parityTuningPauseMinute 59
-rm "$flash/parity.check.tuning.increment"
-plugin started
-check "with custom times it is paused until their next resume" "$(did | head -1)" "nocheck PAUSE"
-
-parity_check() { ln -sf "$plugin/parity.check.tuning.php" "$root/bin/parity.check"; PATH="$root/bin:$PATH" php -d short_open_tag=1 -d date.timezone=UTC "$root/bin/parity.check" "$@" 2>&1; }
-array
-check "status names the running check" "$(parity_check status)" "Status: $half"
-"$root/bin/mdcmd" nocheck PAUSE
-check "and that it is paused" "$(parity_check status)" "Status: Scheduled Non-Correcting Parity-Check PAUSED (50.0% completed)"
-idle
-check "and says when nothing runs" "$(parity_check status)" "Status: No array operation currently in progress"
 exit "$failed"

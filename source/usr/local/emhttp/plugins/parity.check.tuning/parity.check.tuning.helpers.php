@@ -108,10 +108,7 @@ $parityTuningSizeInHistory = version_compare($parityTuningUnraidVersion,'6.11.0'
 
 if (file_exists(PARITY_TUNING_EMHTTP_DISKS_FILE)) {
 	$disks=parse_ini_file(PARITY_TUNING_EMHTTP_DISKS_FILE, true);
-	$parityTuningParity1=($disks['parity']['status']=='DISK_NP_DSBL')?? false;
-	$parityTuningParity2=($disks['parity2']['status']=='DISK_NP_DSBL')?? false;
-	// parityTuningLoggerTesting ("parityTuningParity1: $parityTuningParity1, parityTuningParity2 : $parityTuningParity2");
-	$parityTuningNoParity =(($parityTuningParity1==false) && ($parityTuningParity2==false));
+	$parityTuningNoParity = ($disks['parity']['status'] ?? '') == 'DISK_NP_DSBL' && ($disks['parity2']['status'] ?? '') == 'DISK_NP_DSBL';
 	if ($parityTuningNoParity) parityTuningLoggerTesting ("No Parity disk installed");
 }
 
@@ -150,6 +147,7 @@ function loadVars($delay = 0) {
 	global $parityTuningServer, $parityTuningStarted, $parityTuningPos, $parityTuningSize;
 	global $parityTuningAction, $parityTuningActive, $parityTuningPaused;
 	global $parityTuningCorrecting, $parityTuningErrors, $parityTuningDockerEnabled;
+	global $parityTuningDescription;
 	
 	if (! file_exists(PARITY_TUNING_EMHTTP_VAR_FILE)) {		// Protection against running plugin while system initializing so this file not yet created
 		parityTuningLoggerTesting(sprintf('Trying to populate before %s created so ignored',  PARITY_TUNING_EMHTTP_VAR_FILE));
@@ -171,18 +169,12 @@ function loadVars($delay = 0) {
 	$parityTuningPaused     = ($parityTuningActive && ($var['mdResync'] == 0)) ? 1 : 0; // Array action is paused
     $parityTuningCorrecting = $var['mdResyncCorr'];
     $parityTuningErrors     = $var['sbSyncErrs'];
+	// One that is over keeps its name, for the messages about its end
+	if ($parityTuningActive) $parityTuningDescription = actionDescription($parityTuningAction, $parityTuningCorrecting);
 }
+$parityTuningDescription = _('No array operation in progress');
 loadVars();
-
-
-// Load up default description to avoid redundant calls elsewhere
-// TODO - decide if this really is worth doing?
-if (isset($parityTuningActive) && $parityTuningActive) {
-	$parityTuningDescription = actionDescription($parityTuningAction, $parityTuningCorrecting);
-	parityTuningLoggerDebug($parityTuningDescription.' '.($parityTuningPaused ? _('paused') : _('running')));
-} else {
-	$parityTuningDescription = _('No array operation in progress');
-}
+if (!empty($parityTuningActive)) parityTuningLoggerDebug($parityTuningDescription.' '.($parityTuningPaused ? _('paused') : _('running')));
 
 // ----------------------- Support/Utility  Functions ----------------------------
 

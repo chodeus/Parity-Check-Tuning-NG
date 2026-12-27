@@ -3,9 +3,6 @@
 set -uo pipefail
 # shellcheck source=tests/lib.sh
 . "$(dirname "$0")/lib.sh"
-half='Scheduled Non-Correcting Parity-Check (50.0% completed)'
-mover_starts() { echo 4242 > "$root/var/run/mover.pid"; mkdir -p "$root/proc/4242"; printf '%s\0' "$@" > "$root/proc/4242/cmdline"; }
-mover_ends() { rm -r "$root/var/run/mover.pid" "$root/proc/4242"; }
 
 for cmdline in "/bin/bash /usr/local/sbin/mover start" "/bin/bash /usr/local/emhttp/plugins/ca.mover.tuning/age_mover start"; do
   array

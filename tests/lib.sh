@@ -71,6 +71,8 @@ echo "\$s | \$d" >> "$root/notify.log"
 SH
   printf '[display]\nhot="45"\nmax="55"\nhotssd="60"\nmaxssd="70"\n' > "$plugins/dynamix/default.cfg"
   touch "$root/usr/local/emhttp/webGui/include/CustomMerge.php"
+  # shellcheck disable=SC2016
+  echo '<?php function get_nvme_info($device, $info) { return [70, 80]; }' > "$plugins/dynamix/include/Wrappers.php"
   mkdir "$root/sbin"
   printf '#!/bin/bash\necho "shutdown $*" >> "%s"\n' "$root/mdcmd.log" > "$root/sbin/shutdown"
   printf '#!/bin/bash\n' > "$root/usr/local/sbin/update_cron"
@@ -81,7 +83,14 @@ var() {  # mdResync, mdResyncPos, sbSynced2; the operation began on 2026 Dec 7 a
   printf '%s\n' 'NAME="Tower"' 'mdState="STARTED"' 'mdResyncAction="check P"' 'mdResyncSize="1000000"' 'mdResyncCorr="0"' 'startMode="Normal"' \
     'sbSyncErrs="0"' 'sbSyncExit="0"' 'sbSynced="1796630400"' "mdResync=\"$1\"" "mdResyncPos=\"$2\"" "sbSynced2=\"$3\"" > "$root/var/local/emhttp/var.ini"
 }
+mover_starts() { echo 4242 > "$root/var/run/mover.pid"; mkdir -p "$root/proc/4242"; printf '%s\0' "$@" > "$root/proc/4242/cmdline"; }
+mover_ends() { rm -r "$root/var/run/mover.pid" "$root/proc/4242"; }
 setting() { echo "$1=\"$2\"" >> "$flash/parity.check.tuning.cfg"; }
 plugin() { PATH="$root/bin:$PATH" php -d short_open_tag=1 -d date.timezone=UTC "$plugin/parity.check.tuning.php" "$@" 2>&1; }
 # What the plugin did since the last call: the commands it gave Unraid, then the notifications it sent
 did() { cat "$root/mdcmd.log" "$root/notify.log"; : > "$root/mdcmd.log"; : > "$root/notify.log"; }
+half='Scheduled Non-Correcting Parity-Check (50.0% completed)'
+disk() { sed -i.b "/^\\[\"$1\"\\]/,/^size/s/^$2=.*/$2=\"$3\"/" "$root/var/local/emhttp/disks.ini"; }  # name, field, value
+idle() { var 0 0 1796639400; }
+hours() { setting parityTuningResumeHour "$1"; setting parityTuningResumeMinute 0; setting parityTuningPauseHour "$2"; setting parityTuningPauseMinute 0; }
+outside() { rm -f "$flash/parity.check.tuning.increment"; hours 0 0; }

@@ -260,11 +260,14 @@ switch (strtolower($command)) {
 		// Merges the limits set for single drives into $disks
 		require_once "$docroot/webGui/include/CustomMerge.php";
 		$display = parse_plugin_cfg('dynamix', true)['display'];
+		// Unraid ignores a reading above 120 as well
+		foreach ($disks as $name => $drive) if ((float)($drive['temp'] ?? 0) > 120) $disks[$name]['temp'] = '*';
 
 		if ($parityTuningCfg['parityTuningHeatShutdown'] && ($criticalDrives = criticalDrives($disks, $display))) {
 			$drives = listDrives($criticalDrives);
 			file_put_contents (PARITY_TUNING_CRITICAL_FILE, "$drives\n");
 			$msg = sprintf('%s: ', _('Following drives overheated')) . $drives;
+			parityTuningDeleteFile(PARITY_TUNING_SHUTDOWN_FILE);	// or a check that has just finished asks for a second one
 			if (isArrayOperationActive()) $msg .= '<br>' . $parityTuningDescription . parityTuningCompleted();
 			powerOff(_('Array being shutdown due to drive overheating'), $msg);
 			break;
@@ -296,7 +299,7 @@ switch (strtolower($command)) {
 			break;
 		}
 
-		backGroundTaskRunning();
+		$waitForTask = backGroundTaskRunning();
 
 		// See if no array operation in progress so that we no longer need to consider pause/resume
 		if (!isArrayOperationActive()) {
@@ -358,9 +361,6 @@ switch (strtolower($command)) {
         parityTuningLoggerTesting (_('plugin temperature settings') 
 									. ': ' . _('Pause') . ' ' .  $parityTuningCfg['parityTuningHeatHigh'] 
 									. ', ' . _('Resume') . ' ' . $parityTuningCfg['parityTuningHeatLow']);
-		// Get configuration settings
-		$parityTuningHeatHigh     = $parityTuningCfg['parityTuningHeatHigh'];
-		$parityTuningHeatLow      = $parityTuningCfg['parityTuningHeatLow'];	
 		// gather temperature information from all drives
         foreach ($disks as $drive) {
             $name=$drive['name'];
@@ -380,8 +380,8 @@ switch (strtolower($command)) {
 				if (isArrayDrive($name)) {
 					$arrayCount++;
 					list($driveWarning) = driveLimits($drive, $display);
-					$hot  = $driveWarning - $parityTuningHeatHigh;
-					$cool = $driveWarning - $parityTuningHeatLow;
+					$hot  = $driveWarning - tempMargin('parityTuningHeatHigh');
+					$cool = $driveWarning - tempMargin('parityTuningHeatLow');
 					if ($temp == "*" ) { 	// spun down
 						if ($drive['size'] > $parityTuningPos) {
 							$spinDrives[] = $name;
@@ -419,6 +419,7 @@ switch (strtolower($command)) {
 
         parityTuningLoggerDebug (sprintf('%s=%d, %s=%d, %s=%d, %s=%d, %s=%d, %s=%d', _('array drives'), $arrayCount, _('hot'), count($hotDrives), _('warm'), count($warmDrives), _('cool'), count($coolDrives),_('spundown'),count($spinDrives),_('idle'),count($idleDrives)));
         if (!$parityTuningPaused) {
+			parityTuningDeleteFile(PARITY_TUNING_HOT_FILE);		// resumed by hand since, so a later pause is not for heat
 			// PAUSE?
         	// Check if we need to pause because at least one drive too hot
             if (count($hotDrives) == 0) {
@@ -460,6 +461,10 @@ switch (strtolower($command)) {
 						break;
 
 					} else {
+						if ($waitForTask) {
+							parityTuningLoggerDebug (_('Array operation paused with drives cooled down, but mover or a backup is running'));
+							break;
+						}
 						parityTuningLoggerTesting ('Some drives spun down - assume they are cool');
 					//
 					// Code below was an attempt to let the plugin spin up the drives to check temperature.
@@ -482,13 +487,8 @@ switch (strtolower($command)) {
 						// Decide if we are outside an increment window
 						// so must not resume even though drives cooled
 						if (! isActivePeriod()) {
-							parityTuningLoggerDebug(_('Outside increment scheguled time'));
-							if ((($parityTuningCfg['parityTuningScheduled'] && file_exists(PARITY_TUNING_SCHEDULED_FILE)))
-							|| (($parityTuningCfg['parityTuningManual'] && file_exists(PARITY_TUNING_MANUAL_FILE)))
-							|| (($parityTuningCfg['parityTuningAutomatic'] && file_exists(PARITY_TUNING_AUTOMATIC_FILE)))){
-								parityTuningLogger(_('Outside times for increments so not resuming'));
-								break;
-							}
+							parityTuningLogger(_('Outside times for increments so not resuming'));
+							break;
 						}
 						parityTuningLogger (sprintf ('%s %s %s %s',_('Resumed'),$parityTuningDescription, parityTuningCompleted(), _('Drives cooled down')));
 						sendTempNotification(opWithErrorCount(_('Resume')), _('Drives cooled down'));
@@ -661,6 +661,7 @@ switch (strtolower($command)) {
     	if (file_exists(PARITY_TUNING_CRITICAL_FILE) && ($drives=file_get_contents(PARITY_TUNING_CRITICAL_FILE))) {
 			$reason = _('Detected shutdown that was due to following drives reaching critical temperature');
 			parityTuningLogger ("$reason\n$drives");
+			sendNotification($reason, $drives, 'warning');
 		}
 		parityTuningDeleteFile(PARITY_TUNING_CRITICAL_FILE);
 		// Its pause may have been missed while the server was off
@@ -1142,17 +1143,13 @@ function tempInDisplayUnit($temp) {
 	return round(($temp * 1.8) + 32);
 }
 
-// Get the temperature in Celsius compensating
-// if needed for fact display in Fahrenheit
+// A number of degrees from the settings page, which are in the display unit, in Celsius
 
-//		 ~~~~~~~~~~~~~~~~~~
-function tempFromDisplayUnit($temp) {
-//		 ~~~~~~~~~~~~~~~~~~
-	global $parityTuningTempUnit;
-	if ($parityTuningTempUnit == 'C') {
-		return $temp;
-	}
-	return round(($temp-32)/1.8);
+//		 ~~~~~~~~~~
+function tempMargin($setting) {
+//		 ~~~~~~~~~~
+	global $parityTuningCfg, $parityTuningTempUnit;
+	return (int)$parityTuningCfg[$setting] / ($parityTuningTempUnit == 'C' ? 1 : 1.8);
 }
 
 
@@ -1266,8 +1263,9 @@ function parityTuningProgressAnalyze() {
 		$lines = file(PARITY_TUNING_PROGRESS_SAVE);	// Reload file
     }
     $duration = $elapsed = $increments = $corrected = $size = 0;
-    $thisStart = $thisFinish = $thisElapsed = $thisDuration = $thisOffset = 0;
-    $lastFinish = $exitCode = $firstSector = $reachedSector = 0;
+    $firstStart = $thisStart = $thisFinish = $thisOffset = 0;
+    $exitCode = $firstSector = $reachedSector = 0;
+	$counted = null;
 
 	$triggerType = '';
     $mdResyncAction = '';
@@ -1318,57 +1316,36 @@ function parityTuningProgressAnalyze() {
 					$firstSector = $parityTuningCfg['parityTuningStartSector'];
 					break;
 
-            case 'STARTED': // TODO: Think can be ignored as only being documentation?
-            		if ($timestamp) $thisStart =  $thisFinish = $lastFinish = ($timestamp  + $thisOffset);
-            		$increments = 1;		// Must be first increment!
-					parityTuningLoggerTesting("thisStart=$thisStart, thisFinish=$thisFinish, lastFinish=$lastFinish, thisDuration=$thisDuration"
-											  . ",\n duration=$duration, elapsed=$elapsed, corrected=$corrected, exitCode=$exitCode");
-                    break;
-
-             // TODO:  Decide if we really need all these types if we treat them the same (although useful for debugging)!
+            case 'STARTED':		// a run is counted at its end
 			case 'RESUME (COOL)':
             case 'RESUME':
 			case 'RESUME (MANUAL)':
             case 'RESUME (RESTART)':
-                    $increments++;		// Must be starting new increment
-            		if (! $thisStart) $thisStart = $timestamp + $thisOffset;
-                    $thisFinish = (($sbSynced2 ==0) ? $timestamp : $sbSynced2) + $thisOffset;
-                    $thisElapsed = ($lastFinish == 0) ? 0 : ($timestamp + $thisOffset - $lastFinish);
-                    parityTuningLoggerTesting("Resume: elapsed paused time $thisElapsed seconds");
-                    $thisDuration = 0;
-                    $elapsed += $thisElapsed;
-                    $lastFinish = $thisFinish;
-					parityTuningLoggerTesting("thisStart=$thisStart, thisFinish=$thisFinish, lastFinish=$lastFinish, thisDuration=$thisDuration"
-                    						  . ",\n duration=$duration, elapsed=$elapsed, corrected=$corrected, exitCode=$exitCode");
                     break;
-				
-             // TODO:  Decide if we really need all these types if we treat them the same (although useful for debugging)!
+
 			case 'PAUSE (HOT)':
 			case 'COMPLETED':
 			case 'CANCELLED':
             case 'PAUSE':
 			case 'PAUSE (MANUAL)':
             case 'PAUSE (RESTART)':
-
             case 'STOPPING':
 					if ($reachedSector != $mdResyncPos) {
 						parityTuningLoggerTesting("changing reachedSector from $reachedSector to $mdResyncPos");
 						$reachedSector = $mdResyncPos;
             		}
-                    if ($increments == 0) $increments = 1;			// can only happen if we did not see start so assume first increment
                     if ($sbSyncErrs) $corrected = $sbSyncErrs;
-                    // parityTuningLoggerTesting("increment $increments, corrected $corrected ");
+                    $exitCode = $sbSyncExit;
                     $thisStart = $sbSynced + $thisOffset;
                     $thisFinish = (($sbSynced2 == 0) ? $timestamp : $sbSynced2) + $thisOffset;
-                    $thisDuration = $thisFinish - $thisStart;
-                    parityTuningLoggerTesting("increment duration = $thisDuration seconds");
-                    $duration += $thisDuration;
-                    $elapsed += $thisDuration;
-                    parityTuningLoggerTesting("new duration: $duration seconds, elapsed: $elapsed seconds");
-                    $lastFinish = $thisFinish;
-                    $exitCode = $sbSyncExit;
-					parityTuningLoggerTesting("thisStart=$thisStart, thisFinish=$thisFinish, lastFinish=$lastFinish, thisDuration=$thisDuration"
-											  . ",\n duration=$duration, elapsed=$elapsed, corrected=$corrected, exitCode=$exitCode");
+					// The end of one run can have several records. Each run has its own start time in sbSynced
+					if ($sbSynced !== $counted) {
+						$counted = $sbSynced;
+						if ($increments++ == 0) $firstStart = $thisStart;
+						$duration += $thisFinish - $thisStart;
+					}
+                    $elapsed = $thisFinish - $firstStart;
+					parityTuningLoggerTesting("thisStart=$thisStart, thisFinish=$thisFinish, increments=$increments, duration=$duration, elapsed=$elapsed, corrected=$corrected, exitCode=$exitCode");
                     break;
 
             case 'RESTART CANCELLED':
@@ -1406,7 +1383,7 @@ END_PROGRESS_FOR_LOOP:
 		if ($reachedSector == 0) $reachedSector = $mdResyncSize;		// position reverts to 0 at end
 		global $display, $dynamixCfg;
 		$display = $dynamixCfg['display'];
-		$speed = my_scale(($reachedSector * (1024 / $duration)), $unit,1);
+		$speed = my_scale(($reachedSector * (1024 / max(1, $duration))), $unit,1);
 		$speed .= " $unit/s";
 		parityTuningLoggerTesting("totalSectors: $mdResyncSize, duration: $duration, speed: $speed");
 		// send Notification about operation
@@ -1428,8 +1405,8 @@ END_PROGRESS_FOR_LOOP:
 		if ($lines === false) {
 			parityTuningLogger(_('Parity history could not be read so this operation has not been added to it'));
 		} else {
-			$index = historyLineIndex($lines, $thisStart, $lastFinish);
-			$gendate = date(PARITY_TUNING_DATE_FORMAT,$lastFinish);
+			$index = historyLineIndex($lines, $thisStart, $thisFinish);
+			$gendate = date(PARITY_TUNING_DATE_FORMAT,$thisFinish);
 			if ($gendate[9] == '0') $gendate[9] = ' ';  // change leading 0 to leading space
 			if ($index === null) {
 				// The same date as Unraid would use, so it sees this line as its own and does not add a second one
@@ -2150,7 +2127,7 @@ function criticalDrives($disks, $display) {
 	foreach ($disks as $drive) {
 		if (!isArrayDrive($drive['name']) || startsWith($drive['status'], 'DISK_NP') || !is_numeric($drive['temp'])) continue;
 		list(, $limit) = driveLimits($drive, $display);
-		if ($limit > 0 && $drive['temp'] >= $limit - (int)$parityTuningCfg['parityTuningHeatCritical']) $critical[$drive['name']] = $drive['temp'];
+		if ($limit > 0 && $drive['temp'] >= $limit - tempMargin('parityTuningHeatCritical')) $critical[$drive['name']] = $drive['temp'];
 	}
 	return $critical;
 }
