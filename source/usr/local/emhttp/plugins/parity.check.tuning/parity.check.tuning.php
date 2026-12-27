@@ -752,8 +752,8 @@ switch (strtolower($command)) {
 		if ($var['sbSyncExit'] == 0 && $var['sbSynced'] == $stop['sbSynced'] && $var['sbSynced2'] != $stop['sbSynced2']) {
 			parityTuningLogger("$restartDescription " . _('had finished before the array stopped'));
 			parityTuningDeleteFile(PARITY_TUNING_RESTART_FILE);
-			parityTuningDeleteFile(PARITY_TUNING_SHUTDOWN_FILE);	// The server has only just started
-			goto end_started;
+			parityTuningDeleteFile(PARITY_TUNING_SHUTDOWN_FILE);	// The array is in use again
+			goto end_norestart;
 		}
 		if (disksChanged()) {
 			$msg = _('Detected a change to the disk configuration');
@@ -1270,9 +1270,9 @@ function parityTuningProgressAnalyze() {
     }
     $elapsed = $corrected = $earlierErrors = $size = 0;
     $firstStart = $thisStart = $thisFinish = $thisOffset = 0;
-    $exitCode = $reachedSector = 0;
+    $exitCode = 0;
 	$runs = [];
-	$correcting = null;
+	$cutOff = false;
 
 	$triggerType = '';
     $mdResyncAction = '';
@@ -1295,11 +1295,11 @@ function parityTuningProgressAnalyze() {
 				if ($thisOffset != 0) parityTuningLoggerTesting ("Progress time offset = $thisOffset seconds");
 			}
         }
-		if ($mdResyncSize > $size) {
-			parityTuningLoggerTesting("Size reset from $size to $mdResyncSize");
+		// Unraid can show those of a parity check, or none, once the operation is over
+		if ($mdResyncPos || ! $size) {
 			$size = $mdResyncSize;
+			$correcting = $mdResyncCorr;
 		}
-		if ($mdResyncPos) $correcting = $mdResyncCorr;		// Not kept for an operation that is over when the server restarts
 		if ($startAction == '') $startAction = $mdResyncAction;
 	
         switch ($op) {
@@ -1333,18 +1333,15 @@ function parityTuningProgressAnalyze() {
 			case 'PAUSE (MANUAL)':
             case 'PAUSE (RESTART)':
             case 'STOPPING':
-					if ($reachedSector != $mdResyncPos) {
-						parityTuningLoggerTesting("changing reachedSector from $reachedSector to $mdResyncPos");
-						$reachedSector = $mdResyncPos;
-            		}
                     if ($sbSyncErrs) $corrected = $earlierErrors + $sbSyncErrs;
                     $exitCode = $sbSyncExit;
                     $thisStart = $sbSynced + $thisOffset;
                     $thisFinish = (($sbSynced2 == 0) ? $timestamp : $sbSynced2) + $thisOffset;
 					if (! $runs) $firstStart = $thisStart;
-					// The end of one run can have several records: the first is right, unless the run went on and finished.
+					// The end of one run can have several records: the first is right, unless the run went on after it.
 					// Each run has its own start time in sbSynced
-					if (! isset($runs[$sbSynced]) || ($op == 'COMPLETED' && $sbSyncExit == 0)) $runs[$sbSynced] = $thisFinish - $thisStart;
+					if (! isset($runs[$sbSynced]) || ($op == 'COMPLETED' && ($cutOff || $sbSyncExit == 0))) $runs[$sbSynced] = $thisFinish - $thisStart;
+					$cutOff = $op == 'STOPPING' && ! $sbSynced2;
 					$duration = array_sum($runs);
 					$increments = count($runs);
                     $elapsed = $thisFinish - $firstStart;
@@ -1382,21 +1379,20 @@ END_PROGRESS_FOR_LOOP:
     } else {
 		parityTuningLoggerTesting("ProgressFile start:" . date(PARITY_TUNING_DATE_FORMAT,$thisStart) . ", finish:" . date(PARITY_TUNING_DATE_FORMAT,$thisFinish) . ", $exitStatus");
 		$unit='';
-		if ($reachedSector == 0) $reachedSector = $mdResyncSize;		// position reverts to 0 at end
 		global $display, $dynamixCfg;
 		$display = $dynamixCfg['display'];
-		$speed = my_scale(($reachedSector * (1024 / max(1, $duration))), $unit,1);
-		$speed .= " $unit/s";
-		parityTuningLoggerTesting("totalSectors: $mdResyncSize, duration: $duration, speed: $speed");
+		// Only known for an operation that finished: the place that another one reached is not kept. Unraid lists 0 as well
+		$speed = $exitCode == 0 ? my_scale($size * (1024 / max(1, $duration)), $unit, 1) . " $unit/s" : 0;
+		parityTuningLoggerTesting("totalSectors: $size, duration: $duration, speed: $speed");
 		// send Notification about operation
-		$actionType = actionDescription($startAction, $correcting ?? $mdResyncCorr, $triggerType, true);
+		$actionType = actionDescription($startAction, $correcting, $triggerType, true);
 		$msg  = sprintf(_('%s %s (%d %s)'),
 						$actionType, $exitStatus, $corrected, _('errors'));
 		$desc = sprintf(_('%s %s, %s %s, %s %d, %s %s'),
 						_('Elapsed Time'),this_duration($elapsed),
 						_('Runtime'), this_duration($duration),
 						_('Increments'), $increments,
-						_('Average Speed'),$speed);
+						_('Average Speed'), $speed ?: _('Unavailable'));
 		parityTuningLogger($msg);
 		parityTuningLogger($desc);
 		sendNotification($msg, $desc, (($exitCode == 0 && $corrected == 0) ? _('normal') : _('alert')));
@@ -1543,8 +1539,12 @@ function this_duration($time) {
 function errorCount() {
 	global $parityTuningErrors;
 	$count = (int)$parityTuningErrors;
-	foreach (preg_grep('/^PAUSE \(RESTART\)/', @file(PARITY_TUNING_PROGRESS_FILE) ?: []) as $record) $count += (int)explode('|', $record)[5];
-	return $count;
+	$earlier = [];
+	foreach (preg_grep('/^PAUSE \(RESTART\)/', @file(PARITY_TUNING_PROGRESS_FILE) ?: []) as $record) {
+		list(, , , $synced, , $errors) = explode('|', $record);
+		$earlier[$synced] = (int)$errors;		// Once for each array stop
+	}
+	return $count + array_sum($earlier);
 }
 
 function opWithErrorCount ($op) {

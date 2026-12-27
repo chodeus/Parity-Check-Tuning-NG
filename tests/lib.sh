@@ -33,7 +33,11 @@ function parse_plugin_cfg($plugin, $sections = false) {
   return array_replace_recursive([], ...array_map(function($file) use ($sections) { return parse_ini_file($file, $sections); }, array_values($files)));
 }
 function autov($file) { echo $file; }
-function my_scale($value, &$unit) { $unit = 'MB'; return 50; }
+function my_scale($value, &$unit, $decimals = 0) {
+  for ($power = 0; $value >= 1000; $power++) $value /= 1000;
+  $unit = ['B', 'KB', 'MB', 'GB', 'TB'][$power];
+  return number_format($value, max(0, $decimals), '.', '');
+}
 PHP
   cat > "$root/usr/local/emhttp/webGui/include/Translations.php" <<'PHP'
 <?php

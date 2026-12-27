@@ -7,7 +7,7 @@ history() { cat "$root/boot/config/parity-checks.log"; }
 older='2026 Nov  2 04:10:11|90000|120.5 MB/s|0|0|check P|1000000
 2026 Nov 30 09:15:20|400|110.1 MB/s|-4|0|check P|1000000'
 # The date is the one Unraid gives the operation, so its page does not add it a second time
-ours='2026 Dec  7 10:30:00|9000|50 MB/s|0|0|check P|1000000|9000|1|Scheduled Non-Correcting Parity-Check'
+ours='2026 Dec  7 10:30:00|9000|113.8 KB/s|0|0|check P|1000000|9000|1|Scheduled Non-Correcting Parity-Check'
 
 finished() {  # the check ran from 08:00 to 10:30
   plugin monitor
@@ -77,7 +77,7 @@ PATH="$root/bin:$PATH" php -d short_open_tag=1 -d date.timezone=UTC "$plugin/par
 page
 plugin monitor
 check "parity.check cancel adds one line, with Unraid's date and result" "$(history)" "$older
-${ours/|0|0|/|-4|0|}"
+${ours/|113.8 KB\/s|0|/|0|-4|}"
 check "and one notification says it was canceled" "$(grep -c 'Parity-Check canceled' "$root/notify.log") $(grep -c 'finished' "$root/notify.log")" "1 0"
 
 # A partial check: the plugin starts it for the Parity Problems Assistant, and it is not listed in the history
@@ -291,6 +291,41 @@ for kind in scheduled manual; do
   check "a $kind check paused with Unraid's own button ran for 3 of 5 hours" "$(history | cut -d'|' -f2,8,9)" "10800|18000|2"
 done
 
+same_run() { sed -i.b "s/^sbSynced=.*/sbSynced=\"$((now - 1000))\"/" "$root/var/local/emhttp/var.ini"; }
+# The run goes on after the array stop began, or it was paused at 10:00 and cancelled at 13:00
+array
+plugin monitor
+now=$(date +%s)
+began "$((now - 1000))"
+plugin stopping
+ended=$((now + 600))
+canceled "$ended"; same_run
+plugin stopped
+check "a check that an array stop cuts off ran until then, and like Unraid no speed is given for it" "$(history | cut -d'|' -f2-4,8,9)" "1600|0|-4|1600|1"
+check "nor in the notification" "$(grep -c 'Average Speed Unavailable' "$root/notify.log")" 1
+array
+plugin monitor
+var 0 500000 1796637600; sed -i.b 's/^sbSyncExit=.*/sbSyncExit="-4"/' "$root/var/local/emhttp/var.ini"; plugin monitor
+canceled 1796648400; plugin monitor
+check "one cancelled while it was paused ran until the pause" "$(history | cut -d'|' -f2-4,8,9)" "7200|0|-4|18000|1"
+array
+plugin monitor
+now=$(date +%s)
+began "$((now - 1000))"
+plugin pause  # before Unraid shows its time
+canceled "$((now + 5000))"; same_run
+plugin monitor
+check "also if the plugin paused it" "$(history | awk -F'|' '{ print ($2 >= 1000 && $2 < 1100), $9 }')" "1 1"
+
+# Unraid shows the size of a parity check again when the rebuild is over
+array
+rebuild() { sed -i.b -e 's/^mdResyncAction=.*/mdResyncAction="recon D1"/' -e 's/^mdResyncSize=.*/mdResyncSize="600000"/' "$root/var/local/emhttp/var.ini"; }
+rebuild
+plugin monitor
+var 0 0 1796639400
+plugin monitor
+check "the rebuild of a disk smaller than parity has its own size and speed" "$(history | cut -d'|' -f2,3,6,7)" "9000|68.3 KB/s|recon D1|600000"
+
 array
 setting parityTuningRestart 1
 outside
@@ -309,6 +344,7 @@ for later in 0 3; do
   setting parityTuningRestart 1
   plugin monitor
   errors 5
+  plugin stopping
   plugin stopping
   canceled "$(date +%s)"
   errors 5
@@ -345,11 +381,11 @@ var 0 0 "$ended"
 plugin stopped; plugin starting
 did > /dev/null
 plugin started
+left=$(find "$flash" -name '*.restart' -o -name '*.progress' -o -name '*.shutdown' -o -name '*.scheduled')
 check "a check that finished while the array was stopping is not continued, and the server stays on" "$(cat "$root/mdcmd.log")" ""
 check "but it is reported" "$(cut -d'|' -f1 "$root/notify.log")" "Scheduled Correcting Parity-Check finished (0 errors) "
 check "and listed with its own end" "$(history | cut -d'|' -f2,4,8,9)" "$((ended - 1796630400))|0|$((ended - 1796630400))|1"
-plugin monitor
-check "and no trace of it is left" "$(find "$flash" -name '*.restart' -o -name '*.progress' -o -name '*.shutdown' -o -name '*.scheduled')" ""
+check "and no trace of it is left that the next check could be taken for" "$left" ""
 
 array
 echo "$older" > "$root/boot/config/parity-checks.log"
