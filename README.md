@@ -1,4 +1,12 @@
-# Parity Check Tuning  
+# Parity Check Tuning NG  
+
+A fork, by chodeus, of Parity Check Tuning by Dave Walker (itimpi). Changes since December 2026 are listed in `parity.check.tuning.plg`. Please don't ask for help with it in the Unraid forums.
+
+To install it, paste this into **Plugins > Install Plugin**. If you have the original, install this over it: uninstalling the original first deletes its settings.
+
+```
+https://raw.githubusercontent.com/chodeus/Parity-Check-Tuning-NG/master/parity.check.tuning.plg
+```
 
 Fine-tune the execution of long-running array operations such as Parity Checks, Parity-Sync/Data Rebuild, and Disk Clear so they are automatically run in increments at convenient times rather than having to run to completion uninterrupted.
 
@@ -11,9 +19,3 @@ The plugin also allows for such operations to be automatically paused (and later
 Starting with Unraid 6.9.0 it is also possible for parity checks to be restarted after an array stop/start or a shutdown/reboot.  In addition a Parity Problems Assistamt is introduced that allows for partial parity checks to be used to help with resolving parity check errors.
   
 Tne plugin includes extensive help built into the GUI.  The help for individual settings can be accessed by clicking on the text of the setting or the Help icon <?> at the top right of the unRaid GUI can be used to toggle it all on/off.
-  
-More details can be found in the plugin's [Support thread](https://forums.unraid.net/topic/78394-plugin-parity-check-tuning/) in the Unraid forums.
-
-A template to allow this plugin to be installed via the Unraid Community Applications (CA) plugin is available in my Unraid-CA-Templates repository.
-
-

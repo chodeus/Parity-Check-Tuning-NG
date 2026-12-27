@@ -1611,7 +1611,7 @@ function sendNotification($msg, $desc = '', $type='normal', $link='/Settings/Sch
     	parityTuningLogger (_('... but suppressed as system notifications do not appear to be enabled'));
     } else {
         $cmd = $docroot. '/webGui/scripts/notify'
-        	 . ' -e ' . (escapeshellarg(parityTuningPartial() ? "Parity Problem Assistant" : "Parity Check Tuning"))
+        	 . ' -e ' . (escapeshellarg(parityTuningPartial() ? "Parity Problem Assistant" : "Parity Check Tuning NG"))
         	 . ' -i ' . escapeshellarg($type)
 	    	 . ($link == '' ? '' : ' -l ' . escapeshellarg($link))
 	    	 . ' -s ' . escapeshellarg('[' . $parityTuningServer . "] $msg")

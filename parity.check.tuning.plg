@@ -1,16 +1,15 @@
 <?xml version="1.0" standalone="yes"?>
 <!DOCTYPE PLUGIN [
 <!ENTITY name "parity.check.tuning">
-<!ENTITY author "Dave Walker (itimpi)">
-<!ENTITY version "2026.04.24">
-<!ENTITY md5 "bc77be70c05e190752d589fde5b99bda">
+<!ENTITY author "Dave Walker (itimpi), chodeus">
+<!ENTITY version "2026.12.27">
 <!ENTITY launch "Settings/Scheduler">
 <!ENTITY plugin "parity.check.tuning">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
-<!ENTITY github "itimpi/parity.check.tuning">
+<!ENTITY github "chodeus/Parity-Check-Tuning-NG">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/master/&plugin;.plg">
 <!ENTITY emhttp "/usr/local/emhttp/plugins/&plugin;">
-<!ENTITY sha256 "f6f6458db47d08c16f29726e958642b09e9cf839d37444ae8ca5f82bb06ae71f">
+<!ENTITY sha256 "20a131521726627d1ef4ff591069a887d8d166c7526576aae9b4971546c3789b">
 ]>
 <PLUGIN name="&name;" 
 	author="&author;" 
@@ -19,7 +18,7 @@
 	pluginURL="&pluginURL;" 
 	min="6.9.2"
 	icon="wrench"
-	support="https://forums.unraid.net/topic/78394-plugin-parity-check-tuning/">
+	support="https://github.com/&github;">
 
 <multiLanguage>true</multiLanguage>
 
@@ -34,6 +33,15 @@ The following are under consideration if a sensible method of implementing them 
  - Update Pause/Resume buttons for array operations on Main page to reflect status
  - Ability to pause nominated docker containers during array operations.
  - Log details of cron settings when in TESTING mode.
+
+### 2026-12-27
+ - Renamed to Parity Check Tuning NG. It installs over Parity Check Tuning and keeps your settings
+ - Fix: Uninstalling puts Unraid's own mdcmd and parity history script back without needing a reboot
+ - Fix: Updating without a reboot no longer loses the saved copy of Unraid's own mdcmd
+ - Fix: Installing no longer changes the owner or permissions of system folders
+ - Fix: An update that fails to download keeps the installed version's package
+ - Fix: Any version can be installed again after uninstalling, without a reboot
+ - Fix: The list of sectors in the parity history opens again
 
 ### 2026-04-24
  - Fix: Assistant page was not changing start end point text to match selected type.
@@ -582,17 +590,10 @@ The following are under consideration if a sensible method of implementing them 
 - Version for alpha testing.
 </CHANGES>
 
-<FILE Run="/bin/bash">
-  <INLINE>
-    # Remove old 'source' files
-      rm -f $(ls /boot/config/plugins/&plugin;/&plugin;*.txz 2&gt;/dev/null | grep -v '&version;')
-  </INLINE>
-</FILE>
-  
 <!--
 The 'source' file. 
 -->
-  <FILE Name="/boot/config/plugins/&plugin;/&plugin;-&version;.txz" Run="upgradepkg --install-new">
+  <FILE Name="/boot/config/plugins/&plugin;/&plugin;-&version;.txz" Run="upgradepkg --install-new --reinstall">
     <!--      <URL>/mnt/cache/Dropbox/Projects/&plugin;/archives/&plugin;-&version;.txz</URL>     --> 
     <URL>https://raw.githubusercontent.com/&github;/master/archives/&plugin;-&version;.txz</URL>
     <SHA256>&sha256;</SHA256>
@@ -603,14 +604,6 @@ The 'post-install' script
 -->
 <FILE Run="/bin/bash">
   <INLINE>
-    # Ensure permissions correct (not sure why needed as should already be OK, but apparently not always the case)
-	chown root:root / /usr /usr/local /usr/local/emhttp /usr/local/emhttp/plugins /usr/local/emhttp/languages
-	chmod 755 / /usr /usr/local /usr/local/emhttp /usr/local/emhttp/plugins /usr/local/emhttp/languages
-    # chown -R root:root /usr/local/emhttp/plugins/&plugin;
-	# chmod -R 755 /usr/local/emhttp/plugins/&plugin;
-	# chown -R root:root /usr/local/emhttp/languages/en_US/paritychecktuning.txt;
-	# chmod -R 755 /usr/local/emhttp/languages/en_US/paritychecktuning.txt;
-
     # Set up option for CLI usage
 	rm -f /usr/local/bin/parity.check
     ln -s /usr/local/emhttp/plugins/&plugin;/&plugin;.php /usr/local/bin/parity.check
@@ -622,43 +615,19 @@ The 'post-install' script
 		echo "Default settings installed"
 	fi
 	
-    # Replace the standard mdcmd one with our custom version
-    if [ -f /usr/local/sbin/mdcmd ]; then
-      mv -f /usr/local/sbin/mdcmd /usr/local/sbin/mdcmd.orig
-      cp /usr/local/emhttp/plugins/&plugin;/&plugin;.mdcmd /usr/local/sbin/mdcmd
-	  chmod 754 /usr/local/sbin/mdcmd
-    fi
-	
-    # Replace the standard parity history display script with our custom version for extra columns
-	chmod 755 /usr/local/emhttp/plugins/&plugin;/parity.check.history.php 
-    if [ -f /usr/local/emhttp/plugins/dynamix/scripts/parity_history ]; then
-	    # Unraid version 6.11+
-		if [ ! -f /usr/local/emhttp/plugins/dynamix/scripts/parity_history.orig ]; then
-			# Save original if not already done so in earlier plugin version install
-			mv -f /usr/local/emhttp/plugins/dynamix/scripts/parity_history /usr/local/emhttp/plugins/dynamix/scripts/parity_history.orig
-        fi
-		rm -f /usr/local/emhttp/plugins/dynamix/scripts/parity_history 
-		# Replace it with our new custom variant
-		cp /usr/local/emhttp/plugins/&plugin;/parity.check.history.php /usr/local/emhttp/plugins/dynamix/scripts/parity_history 
+    # A failure here is reported and the install goes on: the plugin still works without them
+    /usr/local/emhttp/plugins/&plugin;/&plugin;.hooks.sh install
 
-	
-	elif [ -f /usr/local/emhttp/plugins/dynamix/include/ParityHistory.php ]; then
-	    # Unraid version earlier than 6.11
-		if [ ! -f /usr/local/emhttp/plugins/dynamix/scripts/parity_history.php.orig ]; then
-			# Save original if not already done so in earlier plugin version install
-			mv -f /usr/local/emhttp/plugins/dynamix/include/ParityHistory.php /usr/local/emhttp/plugins/dynamix/include/ParityHistory.php.orig
-        fi
-		rm -f /usr/local/emhttp/plugins/dynamix/scripts/parity_history 
-		cp /usr/local/emhttp/plugins/&plugin;/parity.check.history.php /usr/local/emhttp/plugins/dynamix/include/ParityHistory.php 
-    fi
 	rm -rf /boot/config/plugins/&plugin;/&plugin;.stopping
 	# rm -rf /boot/config/plugins/&plugin;/&plugin;.log
 	echo &version; > /usr/local/emhttp/plugins/&plugin;/&plugin;.version
 	# dump current config settings and set up initial cron schedules
     /usr/local/emhttp/plugins/&plugin;/&plugin;.php "config"
+    # The packages of earlier versions, now that this one is in place
+    find /boot/config/plugins/&plugin; -maxdepth 1 -name "&plugin;-*.txz" ! -name "&plugin;-&version;.txz" -delete
     echo ""
     echo "----------------------------------------------------"
-    echo " &name; has been installed."
+    echo " Parity Check Tuning NG has been installed."
     echo " Copyright 2019-2025, Dave Walker (itimpi)"
     echo " Version: &version;"
     echo "----------------------------------------------------"
@@ -673,47 +642,10 @@ The 'remove' script.
   <INLINE>
     # Remove option for CLI usage
     rm -v /usr/local/bin/parity.check
-    # Replace our customised mdcmd with the original version
-    if [ -h /usr/local/sbin/mdcmd ]; then
-      if [ -e /usr/local/sbin/mdcmd.orig ]; then
-        rm /usr/local/sbin/mdcmd
-        mv /usr/local/sbin/mdcmd.orig /usr/local/sbin/mdcmd
-      else
-        # Should not be possible to get here but lets play safe!
-        echo ""
-        echo "--------------------------------------"
-        echo " ERROR:  saved mdcmd command not found"
-        echo "--------------------------------------"
-      fi
-    fi
-    # Replace our customised parity history display script with the original version
-    if [ -h /usr/local/emhttp/plugins/dynamix/scripts/parity_history ]; then
-	  # Unraid version 6.11+ 
-	  if [ -e /usr/local/emhttp/plugins/dynamix/scripts/parity_history.orig ]; then
-        rm /usr/local/emhttp/plugins/dynamix/scripts/parity_history
-        mv /usr/local/emhttp/plugins/dynamix/scripts/parity_history.orig /usr/local/emhttp/plugins/dynamix/scripts/parity_history
-      else
-        # Should not be possible to get here but lets play safe!
-        echo ""
-        echo "---------------------------------------"
-        echo " ERROR:  saved parity_history not found"
-        echo "---------------------------------------"
-      fi
-	elif [ -h /usr/local/emhttp/plugins/dynamix/include/ParityHistory.php ]; then
-	  # Unraid version earlier than 6.11
-      if [ -e /usr/local/emhttp/plugins/dynamix/include/ParityHistory.php.orig ]; then
-        rm /usr/local/emhttp/plugins/dynamix/include/ParityHistory.php
-        mv /usr/local/emhttp/plugins/dynamix/include/ParityHistory.php.orig /usr/local/emhttp/plugins/dynamix/include/ParityHistory.php
-      else
-        # Should not be possible to get here but lets play safe!
-        echo ""
-        echo "------------------------------------------"
-        echo " ERROR:  saved ParityHistory.php not found"
-        echo "------------------------------------------"
-      fi
-    fi
+    &plugdir;/&plugin;.hooks.sh remove
     # final tidy up to remove last traces of plugin
-    removepkg &plugin;-&version;
+    # Every version installed since the last boot has a record, and a version with a record is not unpacked again
+    (cd /var/log/packages &amp;&amp; removepkg &plugin;-*)
     rm -rf &plugdir;
     rm -rf /boot/config/plugins/&plugin;
     /usr/local/sbin/update_cron

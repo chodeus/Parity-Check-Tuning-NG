@@ -1,5 +1,5 @@
 Menu="Scheduler:1b"
-Title="Parity Check Tuning"
+Title="Parity Check Tuning NG"
 Tag="gear"
 ---
 <?PHP
@@ -58,7 +58,7 @@ function initialiseParityTuning(form) {
     // Give warning if user has just activated Cumulative mode at Unraid level
 	if	(form.parityTuningScheduled.value == "1") {
 		swal({title: "_(Incompatible options)_",
-			  text: "_(The Unraid Cumulative Parity Check setting must be set to No if you want to use the Parity Check Tuning plugin to run Array operations in increments)_",
+			  text: "_(The Unraid Cumulative Parity Check setting must be set to No if you want to use the Parity Check Tuning NG plugin to run Array operations in increments)_",
 			  icon: "Error"});
 	}
 	form.parityTuningScheduled.value="0";
@@ -851,7 +851,7 @@ _(Shutdown server when array operation completes)_:
   
 <!-- &nbsp; -->
 
-_(Parity Check Tuning logging)_:
+_(Parity Check Tuning NG logging)_:
 : <span><select name="parityTuningLogging" 
           size="1" class="narrow"
           onchange="presetParityTuning(this.form); checkLoggingMode(this.form)">
@@ -870,7 +870,7 @@ _(Parity Check Tuning logging)_:
 > Control the level of detail in entries. The level of detail can be increased to help with debugging any problems using this plugin might encounter.
 >
 >Messages by this plugin are identified by the fact that they are shown as coming from  
->* **Parity Check Tuning**  
+>* **Parity Check Tuning NG**  
 >* **Parity Problems Assistant**  
 >depending on which part of the plugin generated the messages
 >

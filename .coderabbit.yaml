@@ -1,0 +1,55 @@
+# CodeRabbit config: Parity Check Tuning NG (Unraid plugin: PHP for emhttp, bash, .plg manifest)
+language: "en-US"
+
+reviews:
+  profile: "assertive"
+  request_changes_workflow: false
+  pre_merge_checks:
+    # off: a docstring-coverage warning contradicts the short-comments rule under "**"
+    docstrings:
+      mode: "off"
+  auto_review:
+    enabled: true
+    drafts: false
+
+  path_filters:
+    - "!archives/**"
+
+  path_instructions:
+    - path: "**"
+      instructions: |
+        Report a finding only with a concrete failure: the input or state, and the wrong
+        result a user would see. No style, naming or preference comments. Comments are one
+        or two lines and only warn or point; do not ask for more of them, nor for checks of
+        cases that cannot happen. A comment, help text, log line or test name that disagrees
+        with the code is a correctness finding: say which side is wrong.
+    - path: "source/**/*.{php,page}"
+      instructions: |
+        PHP for Unraid's emhttp, run by cron and by the mdcmd wrapper as well as by pages:
+        no Composer or autoloader. Supported: Unraid 6.9.2 (PHP 7.4) to the newest release.
+        Check what happens when a file under /boot or /var/local/emhttp is missing, empty or
+        unreadable: nothing the user has saved may be lost. A parity check that this plugin
+        paused must always have a path that resumes it. /boot/config/parity-checks.log is
+        shared with Unraid, whose nchan/parity_list adds a line only when the last line has
+        another finish time. Every dynamic value is escaped where it is echoed.
+    - path: "{pkg_build.sh,*.plg,source/**/*.sh,source/**/*.mdcmd}"
+      instructions: |
+        Runs as root on the server or builds what root installs. In the manifest, a FILE block
+        whose Run exits non-zero stops the install, so a step fails only when the plugin cannot
+        work. The version and sha256 entities are written by pkg_build.sh. rm and find -delete
+        only ever get constant paths, or a folder the script made with mktemp. mdcmd must keep working whatever state the plugin is in.
+    - path: "tests/**"
+      instructions: |
+        Tests run the shipped code and assert what a user would see. Flag a test that stubs the
+        part under test, or that would still pass if the code were broken.
+
+  tools:
+    # off: no autoloader and Unraid's globals read as undefined, so these report noise
+    phpstan:
+      enabled: false
+    phpmd:
+      enabled: false
+    phpcs:
+      enabled: false
+    markdownlint:
+      enabled: false

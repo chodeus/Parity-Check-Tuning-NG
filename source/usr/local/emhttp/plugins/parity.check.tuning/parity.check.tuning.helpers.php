@@ -413,7 +413,7 @@ function parityTuningLogger($string) {
 //       ~~~~~~~~~~~~~~~~
   global $parityTuningCfg, $parityTuningServer;	
   $logTarget = $parityTuningCfg['parityTuningLogTarget'];
-  $logName = parityTuningPartial() ? "Parity Problem Assistant" : "Parity Check Tuning";
+  $logName = parityTuningPartial() ? "Parity Problem Assistant" : "Parity Check Tuning NG";
   if ($logTarget > 0) {
 	 $line = date(PARITY_TUNING_DATE_FORMAT) . ' ' . $parityTuningServer . " $logName: $string\n";
 	 file_put_contents(PARITY_TUNING_LOG_FILE, $line, FILE_APPEND | LOCK_EX);
