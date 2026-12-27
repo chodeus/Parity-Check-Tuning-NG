@@ -127,6 +127,7 @@ function changeProblemStartSector(form) {
 }
 
 function updateIfChanged(fld, newVal) {
+    if (String(newVal) == "NaN") newVal = "";
     if (fld.value != newVal) fld.value = newVal;
 }
 

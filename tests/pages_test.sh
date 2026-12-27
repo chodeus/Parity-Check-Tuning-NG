@@ -139,6 +139,8 @@ check "the method is the one last used" "$(problems 'say(form.parityProblemType.
 check "percentages are those of the disk that is there now" "$(problems 'apply(); say(form.parityProblemStartSector.value, form.parityProblemEndSector.value)')" "saved
 1000000 1200000"
 check "and have to be numbers too" "$(problems 'form.parityProblemEndPercent.value = ""; apply()')" "$invalid"
+check "one that is not is emptied" "$(problems 'change("parityProblemEndPercent", "half"); say("[" + form.parityProblemEndPercent.value + "]")' | tail -1)" "[]"
+check "and so is the percentage of such a sector" "$(problems 'form.parityProblemType.value = "sector"; change("parityProblemEndSector", "7,000"); say(form.parityProblemEndSector.value, "[" + form.parityProblemEndPercent.value + "]")' | tail -1)" "7,000 []"
 var 1000 500000 0
 check "none can be started during a check" "$(problems 'say(ids.Apply.disabled)')" "reloads
 true"
