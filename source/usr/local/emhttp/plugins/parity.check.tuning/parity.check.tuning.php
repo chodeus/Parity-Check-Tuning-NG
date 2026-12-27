@@ -1145,9 +1145,7 @@ function tempInDisplayUnit($temp) {
 
 // A number of degrees from the settings page, which are in the display unit, in Celsius
 
-//		 ~~~~~~~~~~
 function tempMargin($setting) {
-//		 ~~~~~~~~~~
 	global $parityTuningCfg, $parityTuningTempUnit;
 	return (int)$parityTuningCfg[$setting] / ($parityTuningTempUnit == 'C' ? 1 : 1.8);
 }
@@ -2077,9 +2075,7 @@ function parityTuningShutdown($msg) {
 	}
 }
 
-//		 ~~~~~~~~
 function powerOff($title, $msg) {
-//		 ~~~~~~~~
 	global $parityTuningTesting;
 	sendNotification ($title, $msg, 'alert');
 	sleep (30);	// add a delay for notification to be actioned
@@ -2091,17 +2087,13 @@ function powerOff($title, $msg) {
 	}
 }
 
-//		 ~~~~~~~~~~~~
 function isArrayDrive($name) {
-//		 ~~~~~~~~~~~~
 	return startsWith($name, 'parity') || startsWith($name, 'disk');
 }
 
 // The [warning, critical] temperatures Unraid uses for a drive: its own, those built into an NVMe, then the display settings. 0 = no limit
 
-//		 ~~~~~~~~~~~
 function driveLimits($drive, $display) {
-//		 ~~~~~~~~~~~
 	$nvme = (($drive['transport'] ?? '') == 'nvme' && function_exists('get_nvme_info')) ? get_nvme_info($drive['device'], 'temp') : null;
 	$ssd = ($drive['rotational'] ?? 1) == 0;
 	$limits = [];
@@ -2119,9 +2111,7 @@ function driveLimits($drive, $display) {
 
 // Array drives at or above the shutdown temperature
 
-//		 ~~~~~~~~~~~~~~
 function criticalDrives($disks, $display) {
-//		 ~~~~~~~~~~~~~~
 	global $parityTuningCfg;
 	$critical = [];
 	foreach ($disks as $drive) {
