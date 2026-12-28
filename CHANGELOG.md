@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Say what to change when settings of Unraid and the plugin clash (#15) (8b3c11c)
+
 ## 2026.12.28.3 (beta)
 
 - Fixed: The text shown after an install or update names chodeus as the maintainer, and credits Dave Walker (itimpi) as the author of Parity Check Tuning
