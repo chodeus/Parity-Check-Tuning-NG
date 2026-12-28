@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Give the installer its own text and author (#12) (fe86cc3)
+
 ## 2026.12.28.1 (beta)
 
 - Renamed to Parity Check Tuning NG. It installs over Parity Check Tuning and keeps your settings
