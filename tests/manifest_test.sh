@@ -56,8 +56,10 @@ check "and the original's files that this plugin does not have are gone" "$(cd "
 check "and the text says installed, not updated" "$(says 'Parity Check Tuning NG — Installed')" yes
 check "and names who maintains it, and the original's author" "$(says '2026-present  chodeus')$(says 'Dave Walker, itimpi')" yesyes
 rm "$flash/$name.waiting"
+version=2026.12.27.2
 install
-check "installing over an earlier version of this plugin says updated" "$(says 'Parity Check Tuning NG — Updated')" yes
+check "installing over an earlier version of this plugin says updated" "$(says 'Parity Check Tuning NG — Updated')$(says "Version: $version")" yesyes
+check "and leaves only the new version's package on the flash drive" "$(cd "$flash" && echo *.txz)" "$name-$version.txz"
 rm -r "$plugin"
 touch "$flash/$name.stopping"
 install
