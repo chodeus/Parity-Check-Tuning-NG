@@ -133,8 +133,11 @@ unraid_parity day 0,6
 check "and all can fit" "$(start '')" fits
 unraid_parity mode 3 day 3
 check "a day left over from an earlier schedule does not" "$(start '')" fits
-unraid_parity mode 5 day '*'
-check "nor do all days together" "$(start '')" fits
+weekdays='change("parityTuningResumeDay", "1"); change("parityTuningPauseDay", "5")'
+unraid_parity mode 5 day 0
+check "a check on Sunday clashes with hours from Monday to Friday" "$(start "$weekdays")" "$(clash 'day Sunday 12:00' 'day Monday 21:00' 'day Friday 07:00')"
+unraid_parity day '*'
+check "one without a weekday is not taken for one on Sunday" "$(start "$weekdays")" fits
 
 array; webgui
 hours 3 3
