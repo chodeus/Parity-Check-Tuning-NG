@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: The text shown after an install or update names chodeus as the maintainer, and credits Dave Walker (itimpi) as the author of Parity Check Tuning
+
 ## 2026.12.28.2 (beta)
 
 - Improved: The text shown after an install or update says what the plugin does, where its settings are and who maintains it
