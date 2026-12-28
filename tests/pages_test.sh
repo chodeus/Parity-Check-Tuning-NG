@@ -88,6 +88,7 @@ foreach (array_slice($argv, 1) as $file) {
 }
 PHP
 check "Unraid can find the translation of every text" "$(php "$root/keys.php" "$source"/*.php "$source"/*.page)" ""
+check "nor does a key in the translation file have what Unraid leaves out" "$(sed '/^:/,$d; /^;/d' "$repo/paritychecktuning.txt" | cut -d= -f1 | grep -E '[]?{}|&~![()/\\:*^."'"'"']')" ""
 check "and none changes with what it is about" "$(grep -hE "[^a-z]_\((\"[^\"]*\\$|'[^']*' ?\.)" "$source"/*.php)" ""
 
 hours 3 3
@@ -132,6 +133,8 @@ unraid_parity day 0,6
 check "and all can fit" "$(start '')" fits
 unraid_parity mode 3 day 3
 check "a day left over from an earlier schedule does not" "$(start '')" fits
+unraid_parity mode 5 day '*'
+check "nor do all days together" "$(start '')" fits
 
 array; webgui
 hours 3 3

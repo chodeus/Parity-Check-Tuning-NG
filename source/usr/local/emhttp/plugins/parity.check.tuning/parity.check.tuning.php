@@ -803,8 +803,9 @@ switch (strtolower($command)) {
 		if ($restartPaused) {
 			parityTuningLogger(_('operation was paused when reboot initiated so pause it immediately'));
 			parityTuningPause($restartDescription,$parityTuningCfg['parityTuningNotify']);
-			goto end_started;			
 		}
+		touch(PARITY_TUNING_PROGRESS_FILE, $stopTime);	// isUnraidPeriod() needs to know when it last ran
+		if ($restartPaused) goto end_started;
 		// NOTE:  Monitor process can pause it later as well if conditions for that are met.
 		if (!isIncrementActive($restartAction)) {
 			parityTuningLogger(_('Outside time slot for running operation type'));
@@ -1840,14 +1841,14 @@ function isActivePeriod() {
 }
 
 // Whether a check that Unraid splits would run now: it resumes when Unraid's hours begin, on the days they do, pauses
-// when they end, and otherwise stays as it was at the last progress record
+// when they end, and otherwise stays as it was when the last progress record was written
 
 function isUnraidPeriod() {
 	global $dynamixCfg, $var;
 	$parity = $dynamixCfg['parity'];
 	$length = $parity['duration'] * 60;
 	$elapsed = (date('H') * 60 + date('i') - unraidCheckStart()['time'] + 1440) % 1440;
-	$days = intdiv(time() + 60 - $elapsed * 60 - $var['sbSynced'], 86400);
+	$days = intdiv(time() - date('s') - $elapsed * 60 - $var['sbSynced'], 86400);	// counted as Unraid does
 	$weekly = $parity['mode'] != 2 && $parity['frequency'] == 7;	// a weekly schedule ignores the frequency
 	if ($elapsed < $length && (!$weekly || $days % 7 == 0)) return 1;
 	$sinceEnd = ($elapsed - $length + 1440) % 1440;

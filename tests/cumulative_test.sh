@@ -58,7 +58,7 @@ hot_and_cool() {
   disk disk1 temp 25
   plugin monitor; did | head -1
 }
-began() { sed -i.b "s/^sbSynced=.*/sbSynced=\"$(($(date +%s) / 3600 * 3600 - 3598 - $1 * 86400))\"/" "$root/var/local/emhttp/var.ini"; }  # that many days ago, two seconds into Unraid's hours
+began() { sed -i.b "s/^sbSynced=.*/sbSynced=\"$(($(date +%s) / 3600 * 3600 - 3595 - $1 * 86400))\"/" "$root/var/local/emhttp/var.ini"; }  # that many days ago, five seconds into Unraid's hours, as the plugin's hook delays the start
 cumulative 23
 check "a check that was too hot is resumed in Unraid's hours" "$(hot_and_cool 5)" "check resume"
 cumulative 20
@@ -70,10 +70,41 @@ unraid_parity mode 3 frequency 7; began 2
 check "with one increment a week, not on another day" "$(hot_and_cool 40)" ""
 cumulative 23
 unraid_parity mode 3 frequency 7; began 7
-check "only a week later" "$(hot_and_cool 40)" "check resume"
+check "nor a week later, as Unraid counts whole days since the check started" "$(hot_and_cool 40)" ""
+cumulative 23
+unraid_parity mode 3 frequency 7; began 8
+check "but the day after" "$(hot_and_cool 40)" "check resume"
 cumulative 23
 unraid_parity frequency 7; began 2
 check "a weekly schedule has an increment every day, whatever is still saved" "$(hot_and_cool 40)" "check resume"
+
+# The array was stopped two hours ago, and starts now
+restart() {
+  plugin stopping; canceled "$(date +%s)"
+  sed -i.b -E "s/^(STOPPING[|][^|]*[|])[0-9]+/\1$(($(date +%s) - 7200))/" "$flash/parity.check.tuning.progress"
+  plugin stopped; plugin starting; plugin array_started; did > /dev/null
+  plugin started
+}
+cumulative 20
+setting parityTuningRestart 1
+plugin monitor; restart
+check "a check that ran in Unraid's hours is not continued by an array start after them" "$(did | head -2)" "check NOCORRECT 1000000
+nocheck PAUSE"
+cumulative 23
+setting parityTuningRestart 1
+plugin monitor; restart
+check "but it is by one in them" "$(did | grep -c PAUSE)" 0
+cumulative 17
+setting parityTuningRestart 1
+plugin monitor; restart
+check "and so is one that Unraid had left to run after them" "$(did | grep -c PAUSE)" 0
+cumulative 20
+setting parityTuningRestart 1; setting parityTuningHeat 1
+plugin monitor; disk disk1 temp 50; plugin monitor
+restart; did > /dev/null
+disk disk1 temp 25
+plugin monitor
+check "nor is one that was too hot resumed once it is cool" "$(did)" ""
 
 for action in "recon D1:parityTuningRecon" "clear:parityTuningClear" "check:parityTuningScheduled"; do
   cumulative 23
