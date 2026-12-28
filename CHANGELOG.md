@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- Give the installer its own text and author (#12) (fe86cc3)
+- Improved: The text shown after an install or update says what the plugin does, where its settings are and who maintains it
+- Fixed: Installing over Parity Check Tuning removes the unused files it left behind
 
 ## 2026.12.28.1 (beta)
 
