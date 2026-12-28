@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Install text: chodeus is the maintainer, the original author is credited (2c3aced)
+- Fixed: The text shown after an install or update names chodeus as the maintainer, and credits Dave Walker (itimpi) as the author of Parity Check Tuning
 
 ## 2026.12.28.2 (beta)
 
