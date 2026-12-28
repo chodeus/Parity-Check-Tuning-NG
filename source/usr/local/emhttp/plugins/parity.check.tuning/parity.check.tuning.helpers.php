@@ -38,6 +38,7 @@ define('PARITY_TUNING_FILE_PREFIX', PARITY_TUNING_BOOT_DIR . '/' . PARITY_TUNING
 define('PARITY_TUNING_CFG_FILE',    PARITY_TUNING_FILE_PREFIX . 'cfg');
 define('PARITY_TUNING_LOG_FILE',    PARITY_TUNING_FILE_PREFIX . 'log');
 define('PARITY_TUNING_PARTIAL_FILE',PARITY_TUNING_FILE_PREFIX . 'partial');  // Create when partial check in progress (contains end sector value)
+define('PARITY_TUNING_NOTIFIED_FILE', '/var/run/' . PARITY_TUNING_PLUGIN . '.notified');	// When the last notification was sent
 define('EMHTTP_VAR_DIR' ,           '/var/local/emhttp/');
 define('PARITY_TUNING_EMHTTP_VAR_FILE',  EMHTTP_VAR_DIR . 'var.ini');
 define('PARITY_TUNING_EMHTTP_DISKS_FILE',EMHTTP_VAR_DIR . 'disks.ini');
@@ -114,10 +115,30 @@ if (file_exists(PARITY_TUNING_EMHTTP_DISKS_FILE)) {
 }
 
 
-// Plugin cannot handle increments if standard Unbraid setting set to cumulative
-$parityTuningCumulative = $dynamixCfg['parity']['cumulative'] ?? '0';  // Assume 0 if not set
+// Unraid makes the increments of checks itself. Without parity, or on no schedule or a daily one, it does not, though the option can still be saved as on
+$parityTuningCumulative = ($dynamixCfg['parity']['cumulative'] ?? 0) && $dynamixCfg['parity']['mode'] > 1 && empty($parityTuningNoParity);
 if ($parityTuningCumulative) {
 	parityTuningLoggerTesting ("Cumulative option set at Unraid level");
+}
+
+function cumulativeText() {
+	return _('Cumulative parity check is on in Unraid, so Unraid splits the check itself and this plugin leaves that alone') . '. '
+		 . _('To let the plugin do it, go to Settings → Scheduler → Parity Check, set "Cumulative parity check" to No and click Apply') . '.';
+}
+
+// Its script for this only acts on a check of parity, not on a read check, a rebuild or a clear
+function splitByUnraid($action) {
+	global $parityTuningCumulative;
+	return $parityTuningCumulative && startsWith($action, 'check P');
+}
+
+// When Unraid starts its check: the minute of the day, and the weekdays if those are fixed. Null without a schedule
+function unraidCheckStart() {
+	global $dynamixCfg;
+	$parity = $dynamixCfg['parity'];
+	if ($parity['mode'] < 1 || !preg_match('/^(\d+) (\d+)$/', $parity['hour'], $at)) return null;
+	$fixed = in_array($parity['mode'], [2, 5]) && $parity['day'] != '*';	// other schedules keep the day of an earlier one
+	return ['time' => $at[2] * 60 + $at[1], 'days' => $fixed ? array_map('intval', explode(',', $parity['day'])) : []];
 }
 
 // Decide if backup plugin installed

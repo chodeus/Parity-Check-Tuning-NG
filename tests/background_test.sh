@@ -197,4 +197,18 @@ plugin mdcmd crond nocheck PAUSE
 during_waits "\"$root/bin/mdcmd\" nocheck PAUSE"
 plugin monitor
 check "nor is one that the plugin is in the middle of" "$(grep -c Manually "$root/syslog")" 2
+# Unraid drops a second notification of the same second
+seconds() { sort -u "$root/seconds" | wc -l | tr -d ' '; }
+array
+setting parityTuningNotify 1; setting parityTuningShutdown 1
+echo "date +%s >> \"$root/seconds\"" >> "$root/usr/local/emhttp/webGui/scripts/notify"
+# shellcheck disable=SC2016
+sed -i.b 's#min(0, \$free)#time_sleep_until($free)#' "$plugin/parity.check.tuning.php"  # this wait is the one under test
+plugin monitor  # sends one, so that both of the next two have to wait
+sent() { cat "$root/var/run/parity.check.tuning.notified"; }
+first=$(sent)
+mover_starts /bin/bash /usr/local/sbin/mover
+plugin pause & plugin monitor & wait
+check "a scheduled pause and a monitor pass at the same time both notify, in seconds of their own" "$(did | grep -c ' | ') $(seconds)" "3 3"
+check "with two seconds for each, as Unraid may take the time a second late" "$(($(sent) - first >= 4))" 1
 exit "$failed"

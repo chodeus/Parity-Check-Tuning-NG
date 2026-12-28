@@ -21,7 +21,7 @@ server() {
   cp -R "$source" "$plugins/"
   local f
   for f in "$plugin"/*.php "$plugin"/*.sh; do
-    moved < "$source/${f##*/}" | sed -E -e 's#sleep ?\(#min(0, #' -e "s#syslog\(LOG_NOTICE, (.*)\);#file_put_contents('$root/syslog', \1 . \"\\n\", FILE_APPEND);#" > "$f"
+    moved < "$source/${f##*/}" | sed -E -e 's#(sleep ?|time_sleep_until)\(#min(0, #' -e "s#syslog\(LOG_NOTICE, (.*)\);#file_put_contents('$root/syslog', \1 . \"\\n\", FILE_APPEND);#" > "$f"
   done
   echo 'version="7.2.3"' > "$root/etc/unraid-version"
   # What the plugin uses of Unraid's own PHP
@@ -42,7 +42,7 @@ PHP
   cat > "$root/usr/local/emhttp/webGui/include/Translations.php" <<'PHP'
 <?php
 function parse_plugin($name) {}
-if (!function_exists('_')) { function _($text) { return $text; } }
+if (!function_exists('_')) { function _($text) { return str_replace("'", '&apos;', $text); } }
 PHP
 }
 
@@ -60,6 +60,7 @@ array() {
   touch "$root/mdcmd.log" "$root/notify.log" "$root/var/local/emhttp/monitor.ini"
   cat > "$root/usr/local/sbin/mdcmd" <<SH
 #!/bin/bash
+until mkdir "$root/mdcmd.lock" 2>/dev/null; do :; done; trap 'rmdir "$root/mdcmd.lock"' EXIT  # one command at a time, as in Unraid
 echo "\$*" >> "$root/mdcmd.log"
 case "\$*" in
   "nocheck PAUSE") sed -i.b 's/^mdResync=.*/mdResync="0"/' "$root/var/local/emhttp/var.ini" ;;
@@ -75,7 +76,7 @@ SH
 while [ \$# -gt 0 ]; do case "\$1" in -s) s=\${2#* } ;; -d) d=\$2 ;; esac; shift 2; done
 echo "\$s | \$d" >> "$root/notify.log"
 SH
-  printf '[display]\nhot="45"\nmax="55"\nhotssd="60"\nmaxssd="70"\n[notify]\nsystem="*/1 * * * *"\n[parity]\nwrite="NOCORRECT"\n' > "$plugins/dynamix/default.cfg"
+  printf '[display]\nhot="45"\nmax="55"\nhotssd="60"\nmaxssd="70"\n[notify]\nsystem="*/1 * * * *"\n[parity]\nmode="0"\nhour="0 0"\ndotm="1"\nmonth="1"\nday="0"\ncron=""\nwrite="NOCORRECT"\n' > "$plugins/dynamix/default.cfg"
   touch "$root/usr/local/emhttp/webGui/include/CustomMerge.php"
   # shellcheck disable=SC2016
   echo '<?php function get_nvme_info($device, $info) { return [70, 80]; }' > "$plugins/dynamix/include/Wrappers.php"
@@ -90,6 +91,7 @@ var() {  # mdResync, mdResyncPos, sbSynced2; the operation began on 2026 Dec 7 a
 }
 mover_starts() { echo 4242 > "$root/var/run/mover.pid"; mkdir -p "$root/proc/4242"; printf '%s\0' "$@" > "$root/proc/4242/cmdline"; }
 mover_ends() { rm -r "$root/var/run/mover.pid" "$root/proc/4242"; }
+unraid_parity() { printf '%s="%s"\n' "$@" >> "$root/boot/config/plugins/dynamix/dynamix.cfg"; }  # name, value, ... as on Unraid's Scheduler page
 setting() { echo "$1=\"$2\"" >> "$flash/parity.check.tuning.cfg"; }
 plugin() { PATH="$root/bin:$PATH" php -d short_open_tag=1 -d date.timezone=UTC "$plugin/parity.check.tuning.php" "$@" 2>&1; }
 parity_check() { ln -sf "$plugin/parity.check.tuning.php" "$root/bin/parity.check"; PATH="$root/bin:$PATH" php -d short_open_tag=1 -d date.timezone=UTC "$root/bin/parity.check" "$@" 2>&1; }

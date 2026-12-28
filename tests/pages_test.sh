@@ -8,7 +8,7 @@ set -uo pipefail
 webgui() {
   cat > "$root/usr/local/emhttp/webGui/include/Translations.php" <<'PHP'
 <?php
-function _($text, $do = -1) { return $do === 0 ? "~day $text~" : "~$text~"; }
+function _($text, $do = -1) { return $do === 0 ? "~day $text~" : '~' . str_replace("'", '&apos;', $text) . '~'; }
 function translate($key) { return true; }
 function parse_plugin($name) {}
 function mk_option($select, $value, $text) { return "<option value='$value'" . ($value == $select ? ' selected' : '') . ">$text</option>"; }
@@ -27,7 +27,7 @@ PHP
   cat > "$root/browser.js" <<'JS'
 // A page's fields, scripts and handlers, without a browser: node browser.js <html> <what to do>
 const fs = require('fs'), vm = require('vm');
-const html = fs.readFileSync(process.argv[2], 'utf8'), out = [], form = {elements: {}}, ids = {};
+const html = fs.readFileSync(process.argv[2], 'utf8'), out = [], form = {elements: {}}, ids = {}, ready = [];
 const attribute = (tag, name) => (tag.match(new RegExp(`\\b${name}\\s*=\\s*(["'])([^]*?)\\1`, 'i')) || [])[2];
 for (const [, tag, options] of html.matchAll(/<select\b((?:"[^"]*"|'[^']*'|[^>])*)>([^]*?)<\/select>/gi)) {
   const values = [...options.matchAll(/<option value='(.*?)'( selected)?>/g)];
@@ -45,7 +45,7 @@ for (const [, id] of html.matchAll(/<(?:div|span)\b[^>]*\bid\s*=\s*"(\w+)"/gi)) 
 ids[html.match(/<form[^>]*\bid\s*=\s*"(\w+)"/i)[1]] = form;
 const page = vm.createContext({console, setTimeout: () => out.push('reloads'), form,
   document: {getElementById: id => ids[id] || null}, window: {},
-  $: f => typeof f === 'function' ? f() : {ready: r => r()},
+  $: f => typeof f === 'function' ? ready.push(f) : {ready: r => ready.push(r)},
   swal: d => out.push(['error', 'warning', 'info', 'success'].includes(d.type) ? `${d.type}: ${d.title} ${d.text}`.replace(/~/g, '') : 'no icon')});
 page.window = page;
 const run = (field, event) => vm.runInContext(`(function() { ${attribute(field.tag, event) || ''} })`, page).call(field);
@@ -54,6 +54,7 @@ Object.assign(page, {
   apply() { out.push(ids.Apply.disabled || run(ids.Apply, 'onclick') === false ? 'not saved' : 'saved'); },
   say(...words) { out.push(words.join(' ')); }, ids});
 for (const [, script] of html.matchAll(/<script\b[^>]*>([^]*?)<\/script>/gi)) vm.runInContext(script, page);
+ready.forEach(f => f());
 vm.runInContext(process.argv[3], page);
 console.log(out.join('\n'));
 JS
@@ -63,14 +64,14 @@ page() { render "$1"; node "$root/browser.js" "$root/page.html" "$2" 2>&1 | head
 increments() { page Parity.check.tuning.page "$1"; }
 problems() { page Parity.check.problems.page "$1"; }
 same='error: Pause and Resume times? The Pause and Resume times cannot be identical.'
-swapped='warning: Pause and Resume times? With these times array operations can run for more than half of the time.  Are you sure these are the right way around?'
+swapped() { echo "warning: Pause and Resume times? With these times array operations can run for $1. If that is the wrong way around, swap them: resume at $2 and pause at $3."; }
 custom='error: Error in custom entry A crontab entry should have 5 space-separated values defining the minutes, hour, day of the month, month, day of the week.  Click on the crontab link to get more details on valid formats.'
 
 array; webgui
 check "the settings load without a dialog and can be saved" "$(increments 'apply()')" "saved"
 check "Unraid resets every setting on the page when Defaults is clicked" \
   "$(grep -o 'name *= *"parity[^"]*"' "$root/page.html" | cut -d'"' -f2 | sort -u | grep -vxf <(cut -d= -f1 "$source/default.cfg")) $(grep -c 'name="#default"' "$root/page.html")" " 1"
-check "the days are translated as days" "$(grep -c '~day Monday~' "$root/page.html")" 2
+check "the days are translated as days" "$(grep -c '~day Monday~' "$root/page.html")" 3
 for page in tuning problems; do
   render "Parity.check.$page.page"
   check "each dialog of the $page page is translated" "$(grep -E '^[[:space:]]*(swal\(\{title|title|text) ?:' "$root/page.html" | sed -E 's/~[^~]*~//g; s/^[^"]*"//' | grep '[A-Za-z]' | grep -v 'icon\|type')" ""
@@ -87,6 +88,7 @@ foreach (array_slice($argv, 1) as $file) {
 }
 PHP
 check "Unraid can find the translation of every text" "$(php "$root/keys.php" "$source"/*.php "$source"/*.page)" ""
+check "nor does a key in the translation file have what Unraid leaves out" "$(sed '/^:/,$d; /^;/d' "$repo/paritychecktuning.txt" | cut -d= -f1 | grep -E '[]?{}|&~![()/\\:*^."'"'"']')" ""
 check "and none changes with what it is about" "$(grep -hE "[^a-z]_\((\"[^\"]*\\$|'[^']*' ?\.)" "$source"/*.php)" ""
 
 hours 3 3
@@ -99,12 +101,65 @@ check "and no time at all once increments are daily" "$(increments 'change("pari
 check "Saturday to Saturday is refused" "$(increments 'change("parityTuningPauseDay", "6"); apply()')" "$same
 $same
 not saved"
-check "Saturday to Friday may be the wrong way around" "$(increments 'change("parityTuningPauseDay", "5"); apply()')" "$swapped
+check "Saturday to Friday may be the wrong way around" "$(increments 'change("parityTuningPauseDay", "5"); apply()')" "$(swapped '144 hours a week' 'day Friday 03:00' 'day Saturday 03:00')
 saved"
 check "and so may 01:00 to 23:00" "$(increments 'change("parityTuningFrequency", "0"); form.parityTuningResumeHour.value = "1"; change("parityTuningPauseHour", "23")')" "$same
-$swapped"
+$(swapped '22 hours a day' 23:00 01:00)"
 
-setting parityTuningFrequency 1
+# What the page says about the time Unraid starts its check at, if anything
+start() { increments "$1; say(ids.parityTuningStartNote.style.display == 'none' ? 'fits' : ids.parityTuningStartNote.innerHTML.replace(/~/g, ''))" | tail -1; }
+clash() { echo "Unraid starts the parity check at $1, but the hours of this plugin are $2 to $3. The check will not wait for those hours and will run until $3. To fix this, go to Settings → Scheduler → Parity Check and set the start to about $2, or change the resume and pause times on this page."; }
+array; webgui
+hours 21 7
+check "nothing is said about the start of a check that is not scheduled" "$(start '')" fits
+unraid_parity mode 5 hour "0 12" day 1
+check "a start outside the hours is explained, with what to change" "$(start '')" "$(clash 12:00 21:00 07:00)"
+check "until the hours fit it" "$(start 'change("parityTuningResumeHour", "12")')" fits
+check "or the plugin leaves that check alone" "$(start 'change("parityTuningScheduled", "0")')" fits
+check "or its times are custom ones" "$(start 'change("parityTuningFrequency", "1")')" fits
+check "and also once a change on the page makes it so" "$(start 'change("parityTuningResumeHour", "12"); change("parityTuningResumeHour", "14")')" "$(clash 12:00 14:00 07:00)"
+for fits in "0 21" "30 6" "0 20"; do
+  unraid_parity hour "$fits"
+  check "a start at '$fits' fits 21:00 to 07:00" "$(start '')" fits
+done
+for clashes in "0 7:07:00" "30 19:19:30"; do
+  unraid_parity hour "${clashes%%:*}"
+  check "but not one at '${clashes%%:*}'" "$(start '')" "$(clash "${clashes#*:}" 21:00 07:00)"
+done
+setting parityTuningFrequency 2; setting parityTuningResumeDay 5; setting parityTuningPauseDay 1
+unraid_parity hour "0 12" day 0,3
+check "with weekly hours the day counts too, each of them" "$(start '')" "$(clash 'day Wednesday 12:00' 'day Friday 21:00' 'day Monday 07:00')"
+unraid_parity day 0,6
+check "and all can fit" "$(start '')" fits
+unraid_parity mode 3 day 3
+check "a day left over from an earlier schedule does not" "$(start '')" fits
+weekdays='change("parityTuningResumeDay", "1"); change("parityTuningPauseDay", "5")'
+unraid_parity mode 5 day 0
+check "a check on Sunday clashes with hours from Monday to Friday" "$(start "$weekdays")" "$(clash 'day Sunday 12:00' 'day Monday 21:00' 'day Friday 07:00')"
+unraid_parity day '*'
+check "one without a weekday is not taken for one on Sunday" "$(start "$weekdays")" fits
+
+array; webgui
+hours 3 3
+unraid_parity mode 2 cumulative 1 duration 6 frequency 7
+cumulative="Cumulative parity check is on in Unraid, so Unraid splits the check itself and this plugin leaves that alone. To let the plugin do it, go to Settings → Scheduler → Parity Check, set \"Cumulative parity check\" to No and click Apply."
+told() { sed -n 's/^<div class="orange-text">\(.*\)<\/div>$/\1/p' "$root/page.html" | php -r 'echo str_replace("~", "", stream_get_contents(STDIN));'; }
+shown='["Scheduled", "Manual", "Automatic", "Clear", "Recon", "Increment"].filter(o => ids["parityTuning" + o + "Display"].style.display == "inline").join()'
+check "while Unraid splits the checks, the options for those are hidden but not lost" "$(increments "say($shown, form.parityTuningScheduled.value); apply()")" "Clear,Recon 1
+saved"
+check "nor are those for a rebuild and a clear" "$(setting parityTuningRecon 1; setting parityTuningClear 1; hours 21 7; increments "say(form.parityTuningRecon.value, form.parityTuningClear.value); apply()")" "1 1
+saved"
+setting parityTuningRecon 0; setting parityTuningClear 0; hours 3 3
+check "while the plugin can still split a rebuild" "$(increments "change('parityTuningRecon', '1'); say($shown); apply()" | tail -3)" "Clear,Recon,Increment
+$same
+not saved"
+unraid_parity hour "0 12"
+check "and the time Unraid starts its check at does not matter for that" "$(hours 21 7; start 'change("parityTuningRecon", "1")')" fits
+check "and the page says why, and how to change that" "$(told)" "$cumulative"
+unraid_parity mode 1
+check "with a daily schedule Unraid does not make them, whatever is still saved" "$(increments 'say(ids.parityTuningScheduledDisplay.style.display)')$(told)" inline
+
+array; webgui; setting parityTuningFrequency 1
 check "custom times are saved" "$(increments 'apply()')" "saved"
 check "not the same one twice" "$(increments 'form.parityTuningPauseCustom.value = form.parityTuningResumeCustom.value; apply()')" "$same
 not saved"
