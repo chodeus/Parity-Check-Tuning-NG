@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Install text: chodeus is the maintainer, the original author is credited (2c3aced)
+
 ## 2026.12.28.2 (beta)
 
 - Improved: The text shown after an install or update says what the plugin does, where its settings are and who maintains it
