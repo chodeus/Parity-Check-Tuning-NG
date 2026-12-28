@@ -2,7 +2,10 @@
 
 ## Unreleased
 
-- Say what to change when settings of Unraid and the plugin clash (#15) (8b3c11c)
+- Improved: The settings page says what to change when Unraid starts its scheduled check outside the hours of the plugin
+- Improved: The question about pause and resume times that may be the wrong way around says how many hours they cover and which times to swap
+- Fixed: With "Cumulative parity check" on in Unraid, both Unraid and the plugin paused and resumed the check. Now the plugin leaves checks to Unraid and tells you so once; it can still split rebuilds and clears
+- Fixed: No notification is lost when the plugin sends two at the same moment
 
 ## 2026.12.28.3 (beta)
 
