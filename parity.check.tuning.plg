@@ -2,14 +2,14 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name "parity.check.tuning">
 <!ENTITY author "chodeus">
-<!ENTITY version "2026.12.28.3">
+<!ENTITY version "2026.12.28.4">
 <!ENTITY launch "Settings/Scheduler">
 <!ENTITY plugin "parity.check.tuning">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY github "chodeus/Parity-Check-Tuning-NG">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/beta/&plugin;.plg">
 <!ENTITY emhttp "/usr/local/emhttp/plugins/&plugin;">
-<!ENTITY md5 "3d6870ebe706fdde1060d39b0ab320c4">
+<!ENTITY md5 "b6eb3564bb5dff03835796ba3e78ceda">
 ]>
 <PLUGIN name="&name;" 
 	author="&author;" 
@@ -23,6 +23,12 @@
 <multiLanguage>true</multiLanguage>
 
 <CHANGES>
+
+###2026.12.28.4
+- Improved: The settings page says what to change when Unraid starts its scheduled check outside the hours of the plugin
+- Improved: The question about pause and resume times that may be the wrong way around says how many hours they cover and which times to swap
+- Fixed: With "Cumulative parity check" on in Unraid, both Unraid and the plugin paused and resumed the check. Now the plugin leaves checks to Unraid and tells you so once; it can still split rebuilds and clears
+- Fixed: No notification is lost when the plugin sends two at the same moment
 
 ###2026.12.28.3
 - Fixed: The text shown after an install or update names chodeus as the maintainer, and credits Dave Walker (itimpi) as the author of Parity Check Tuning

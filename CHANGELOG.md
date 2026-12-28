@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2026.12.28.4 (beta)
 
 - Improved: The settings page says what to change when Unraid starts its scheduled check outside the hours of the plugin
 - Improved: The question about pause and resume times that may be the wrong way around says how many hours they cover and which times to swap
