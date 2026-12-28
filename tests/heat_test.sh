@@ -281,4 +281,14 @@ disk disk1 temp 30
 disk parity temp 255
 plugin monitor
 check "nor does such a reading if another disk was the hot one" "$(did | head -1)" "check resume"
+
+array
+setting parityTuningHeat 1
+inside
+disk disk1 temp 42; plugin monitor
+did > /dev/null
+disk disk1 temp 255
+field disk1 hotTemp 0
+plugin monitor
+check "nor if the limit of that disk is switched off meanwhile" "$(did | head -1)" "check resume"
 exit "$failed"

@@ -386,7 +386,7 @@ switch (strtolower($command)) {
 					$hot  = $driveWarning - tempMargin('parityTuningHeatHigh');
 					$cool = $driveWarning - tempMargin('parityTuningHeatLow');
 					if ($temp == "*" ) { 	// spun down
-						if (in_array($name, $misread) && pausedForHeatOf($name)) {
+						if ($driveWarning != 0 && in_array($name, $misread) && pausedForHeatOf($name)) {
 							$warmDrives[$name] = $temp;
 							$status = _('warm');
 						} elseif ($drive['size'] > $parityTuningPos) {
@@ -1451,7 +1451,7 @@ function parityTuningProgressSave() {
 // The times saved when the array was last stopped during this operation. Without them it is taken to have stopped now
 
 function stoppingRecord() {
-	$stops = preg_grep('/^STOPPING\|/', file(PARITY_TUNING_PROGRESS_FILE));
+	$stops = preg_grep('/^STOPPING\|/', @file(PARITY_TUNING_PROGRESS_FILE) ?: []);
 	list(, , $time, $synced, $synced2) = $stops ? explode('|', end($stops)) : ['', '', time(), 0, 0];
 	return ['time' => $time, 'sbSynced' => $synced, 'sbSynced2' => $synced2];
 }

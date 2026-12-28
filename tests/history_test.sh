@@ -410,6 +410,18 @@ plugin started
 check "nor has a check whose server lost its power while it was stopping" "$(head -1 "$root/mdcmd.log")" "check NOCORRECT 1000000"
 
 array
+setting parityTuningRestart 1
+plugin monitor
+plugin stopping
+canceled "$(date +%s)"
+plugin stopped; plugin starting
+did > /dev/null
+chmod a-r "$flash/parity.check.tuning.progress"
+plugin started > /dev/null
+chmod u+r "$flash/parity.check.tuning.progress"
+check "a check is continued even if the record of its progress cannot be read" "$(head -1 "$root/mdcmd.log")" "check NOCORRECT 1000000"
+
+array
 echo "$older" > "$root/boot/config/parity-checks.log"
 plugin monitor
 var 0 0 1796639400
