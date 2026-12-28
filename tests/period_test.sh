@@ -105,7 +105,15 @@ done
 
 array
 setting parityTuningLogging 2
-listed=$(parity_check help | sed -nE 's/^  ([a-z]+)  .*/\1/p')
+help=$(parity_check --help)
+check "there are two ways to ask for the help" "$(parity_check help)" "$help"
+check "the help is not an error" "$(sed -n '1,3p' <<< "$help")" "
+Usage: parity.check <action>
+where action is one of"
+check "and is what an unknown command gets, after one" "$(parity_check histroy | sed -n '2,3p')" "ERROR: Unrecognized option histroy
+Usage: parity.check <action>"
+listed=$(sed -nE 's/^  ([a-z]+)  .*/\1/p' <<< "$help")
 check "the help lists the commands, those for testing too" "$(grep -cx 'pause\|partial' <<< "$listed")" 2
 check "and no command that is not there" "$(while read -r command; do grep -q "case '$command':" "$source/parity.check.tuning.php" || echo "$command"; done <<< "$listed")" ""
+check "nor one that is still to be written" "$(grep -cx history <<< "$listed")" 0
 exit "$failed"

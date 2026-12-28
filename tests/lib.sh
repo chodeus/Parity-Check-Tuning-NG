@@ -33,7 +33,11 @@ function parse_plugin_cfg($plugin, $sections = false) {
   return array_replace_recursive([], ...array_map(function($file) use ($sections) { return parse_ini_file($file, $sections); }, array_values($files)));
 }
 function autov($file) { echo $file; }
-function my_scale($value, &$unit) { $unit = 'MB'; return 50; }
+function my_scale($value, &$unit, $decimals = 0) {
+  for ($power = 0; $value >= 1000; $power++) $value /= 1000;
+  $unit = ['B', 'KB', 'MB', 'GB', 'TB'][$power];
+  return number_format($value, max(0, $decimals), '.', '');
+}
 PHP
   cat > "$root/usr/local/emhttp/webGui/include/Translations.php" <<'PHP'
 <?php
@@ -59,6 +63,7 @@ array() {
 echo "\$*" >> "$root/mdcmd.log"
 case "\$*" in
   "nocheck PAUSE") sed -i.b 's/^mdResync=.*/mdResync="0"/' "$root/var/local/emhttp/var.ini" ;;
+  nocheck) sed -i.b -e 's/^mdResync=.*/mdResync="0"/' -e 's/^mdResyncPos=.*/mdResyncPos="0"/' "$root/var/local/emhttp/var.ini" ;;
   "check "*) sed -i.b -e 's/^mdResync=.*/mdResync="1000"/' -e 's/^mdResyncPos=.*/mdResyncPos="500000"/' "$root/var/local/emhttp/var.ini" ;;
 esac
 [ "\$*" != "check correct" ] || sed -i.b 's/^mdResyncCorr=.*/mdResyncCorr="1"/' "$root/var/local/emhttp/var.ini"
@@ -93,6 +98,7 @@ did() { cat "$root/mdcmd.log" "$root/notify.log"; : > "$root/mdcmd.log"; : > "$r
 half='Scheduled Non-Correcting Parity-Check (50.0% completed)'
 disk() { sed -i.b "/^\\[\"$1\"\\]/,/^size/s/^$2=.*/$2=\"$3\"/" "$root/var/local/emhttp/disks.ini"; }  # name, field, value
 idle() { var 0 0 1796639400; }
+canceled() { var 0 0 "$1"; sed -i.b 's/^sbSyncExit=.*/sbSyncExit="-4"/' "$root/var/local/emhttp/var.ini"; }  # when
 hours() { setting parityTuningResumeHour "$1"; setting parityTuningResumeMinute 0; setting parityTuningPauseHour "$2"; setting parityTuningPauseMinute 0; }
 hour() { echo $(((10#$(TZ=UTC date +%H) + $1) % 24)); }
 inside() { hours "$(hour 23)" "$(hour 2)"; }
