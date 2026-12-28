@@ -359,8 +359,10 @@ for later in 0 3; do
   plugin monitor
   : > "$root/syslog"
   plugin pause
-  check "and is a warning" "$(grep -c 'Paused: .*(type=warning ' "$root/syslog")" 1
   plugin resume
+  check "the pause and the resume at the set hours are warnings that count them too" \
+    "$(sed -nE 's/^Send notification: (Paused|Resumed).* (\([0-9]+ errors\)): .*\(type=(warning) .*/\1 \2 \3/p' "$root/syslog")" "Paused ($((5 + later)) errors) warning
+Resumed ($((5 + later)) errors) warning"
   var 0 0 "$(($(date +%s) + 60))"
   sed -i.b "s/^sbSynced=.*/sbSynced=\"$(date +%s)\"/" "$root/var/local/emhttp/var.ini"
   errors "$later"

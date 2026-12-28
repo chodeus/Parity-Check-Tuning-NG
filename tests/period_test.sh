@@ -103,6 +103,27 @@ for write in default NOCORRECT ''; do
   check "and names that mode when it has started" "$(sed -n 2p <<< "$said")" "Manual $name Parity-Check Started"
 done
 
+# Unraid's schedule holds the mode of the check it starts. The saved setting can be missing, which its page shows as No
+schedule() { echo "0 21 * 3,6,9,12 1 [[ \$(date +%e) -le 7 ]] && /usr/local/sbin/mdcmd check $1 &> /dev/null || :" > "$root/boot/config/plugins/dynamix/parity-check.cron"; }
+for write in '' NOCORRECT; do
+  array
+  idle
+  rm "$flash/parity.check.tuning.scheduled"
+  schedule "$write"
+  [ -z "$write" ] || unraid_parity write ''
+  mode=nocorrect; [ -n "$write" ] || mode=correct
+  parity_check check > /dev/null
+  check "parity.check check does what a schedule with '$write' does, not what the setting says" "$(did | head -1)" "check $mode"
+  array
+  idle
+  rm "$flash/parity.check.tuning.scheduled"
+  # shellcheck disable=SC2086
+  check "the start of that check by the schedule is recorded without a PHP error" "$(plugin mdcmd crond check $write)$(cut -d '|' -f 1 "$flash/parity.check.tuning.progress" | tail -1)" "SCHEDULED"
+  check "and marks it as scheduled" "$(test -s "$flash/parity.check.tuning.scheduled" && echo yes)" "yes"
+done
+
+check "a check that another plugin's array_started script starts gives no PHP error" "$(plugin mdcmd array_started check)" ""
+
 array
 setting parityTuningLogging 2
 help=$(parity_check --help)

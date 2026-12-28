@@ -153,7 +153,7 @@ switch (strtolower($command)) {
 				switch (strtolower($argv[3])) {
 					case 'check':
 						loadVars(5);         // give time for start/resume
-						if (strtolower($argv[4]) === 'resume') {
+						if (strtolower($argv[4] ?? '') === 'resume') {	// a correcting schedule gives no option
 							parityTuningLoggerDebug ('... ' . _('Resume') . ' ' . $parityTuningDescription);
 							parityTuningProgressWrite('RESUME');		// We want state after resume has started
 						} else {
@@ -188,7 +188,7 @@ switch (strtolower($command)) {
 				
 			// Not sure this can occur?	
 			case 'array_started':
-					if ($argv[4] === 'pause') {
+					if (($argv[4] ?? '') === 'pause') {
 						parityTuningProgressWrite ('PAUSE');
 					}
 					break;
@@ -974,8 +974,7 @@ CLI_Status:
 		break;
 
     case 'check':
-	    // Unraid's setting is NOCORRECT for No and empty for Yes
-        $command = strtolower($dynamixCfg['parity']['write']) == 'nocorrect' ? 'nocorrect' : 'correct';
+        $command = scheduledCheckMode();
         parityTuningLoggerCLI(sprintf(_('using scheduled mode of %s'),$command),
 								PARITY_TUNING_LOGGING_DEBUG);
         // fallthru now we know the mode to use
@@ -1608,6 +1607,7 @@ function sendNotificationWithCompletion($op, $desc = '', $type = 'normal') {
 function sendArrayNotification ($op, $type='normal', $desc=null) {
 //       ~~~~~~~~~~~~~~~~~~~~~
 	global $parityTuningCfg, $parityTuningDescription;
+	$op = opWithErrorCount($op);
     parityTuningLoggerTesting("ArrayNotification($op)");
     if ($parityTuningCfg['parityTuningNotify'] == 0) {
         parityTuningLoggerTesting ('... ' . _('but suppressed as notifications do not appear to be enabled for pause/resume'));
