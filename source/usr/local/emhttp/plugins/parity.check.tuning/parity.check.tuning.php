@@ -67,6 +67,7 @@ define('PARITY_TUNING_INCREMENT_FILE',  PARITY_TUNING_FILE_PREFIX . 'increment')
 define('PARITY_TUNING_MOVER_FILE',     PARITY_TUNING_FILE_PREFIX . 'mover');	 // Present once mover has been seen running during an array operation
 define('PARITY_TUNING_BACKUP_FILE',    PARITY_TUNING_FILE_PREFIX . 'backup');	// Present once a backup has been seen running during an array operation
 define('PARITY_TUNING_WAITING_FILE',   PARITY_TUNING_FILE_PREFIX . 'waiting');	// Present when mover or a backup is why the array operation is paused
+define('PARITY_TUNING_CUMULATIVE_FILE', PARITY_TUNING_FILE_PREFIX . 'cumulative');	// Present once the user is told that Unraid makes the increments
 define('PARITY_TUNING_HOT_FILE',       PARITY_TUNING_FILE_PREFIX . 'hot');	    // Present when paused because at least one drive found to have reached 'hot' temperature
 define('PARITY_TUNING_CRITICAL_FILE',  PARITY_TUNING_FILE_PREFIX . 'critical'); // Created when parused besause at least one drive found to reach critical temperature
 define('PARITY_TUNING_DISKS_FILE',     PARITY_TUNING_FILE_PREFIX . 'disks');    // Copy of disks.ini  info saved to allow check if disk configuration changed
@@ -110,7 +111,8 @@ $filesToCheck = array(UNRAID_PARITY_SYNC_FILE,
 					  PARITY_TUNING_STOPPING_FILE,
 					  PARITY_TUNING_SHUTDOWN_FILE, 
 					  PARITY_TUNING_MOVER_FILE,
-					  PARITY_TUNING_WAITING_FILE);
+					  PARITY_TUNING_WAITING_FILE,
+					  PARITY_TUNING_CUMULATIVE_FILE);
 foreach ($filesToCheck as $filename) {
 	if ($parityTuningCfg['parityTuningLogging'] > 1) {
 		// For effeciency only do these checks in Testing logging mode
@@ -232,6 +234,7 @@ switch (strtolower($command)) {
 			parityTuningLoggerTesting('Array not yet started so nothing to monitor');
 			break;
 		}
+		reportCumulative();
 		// See if array operation is being restarted
 		// Apply some consistency checks here as well for safety reasons
 		if (file_exists(PARITY_TUNING_RESTART_FILE)) {
@@ -854,7 +857,7 @@ end_started:
 //										_('Unclean shutdown detected'), 
 //										'warning');
 //						suppressMonitorNotification();	
-						if (! $parityTuningCfg['parityTuningAutomatic']) {
+						if ($parityTuningCumulative || ! $parityTuningCfg['parityTuningAutomatic']) {
 							parityTuningLoggerTesting(_('Automatic parity check pause not configured'));
 						} else {
 							parityTuningLoggerTesting(_('Pausing Automatic parity check configured'));
@@ -1734,6 +1737,9 @@ function configuredAction() {
 	global $parityTuningCfg;
 	global $parityTuningAction, $parityTuningDescription;
 	global $parityTuningCorrecting;
+	global $parityTuningCumulative;
+
+	if ($parityTuningCumulative) return false;
 
 	// check configured options against array operation type in progress
 
@@ -1797,6 +1803,7 @@ function isActivePeriod() {
 //       ~~~~~~~~~~~~~~
 	global $parityTuningCfg;
 	global $parityTuningAction, $parityTuningActive;
+	global $parityTuningCumulative, $dynamixCfg;
 	
 	// If no array operation active or pending restart then no need to look further
 	
@@ -1809,6 +1816,9 @@ function isActivePeriod() {
 	
 	if (! $parityTuningActive) {
 		$inPeriod = 0;
+	} else if ($parityTuningCumulative) {	// Unraid's hours
+		$elapsed = (date('H') * 60 + date('i') - unraidCheckStart()['time'] + 1440) % 1440;
+		$inPeriod = $elapsed < $dynamixCfg['parity']['duration'] * 60 ? 1 : 0;
 	// Simpler check to replace time check that works with custom scheduling
 	} else if (file_exists(PARITY_TUNING_INCREMENT_FILE)){
 		$inPeriod = 1;
@@ -1834,8 +1844,9 @@ function isActivePeriod() {
 //       ~~~~~~~~~~~~~~~~~
 function isRunInIncrements($action) {
 //       ~~~~~~~~~~~~~~~~~
-	global $parityTuningCfg;
+	global $parityTuningCfg, $parityTuningCumulative;
 
+	if ($parityTuningCumulative) return startsWith($action, 'check') ? 1 : 0;	// Unraid splits no other operation
 	$trigger = operationTriggerType();
 	$action = strtok($action,' ');
 	switch (strtolower($action)) {
@@ -1880,6 +1891,26 @@ function isIncrementActive($action) {
 }
 
 
+// Whether any type of operation is set to use increments
+
+function incrementsWanted() {
+	global $parityTuningCfg;
+	foreach (['Scheduled', 'Manual', 'Automatic', 'Clear', 'Recon'] as $type) if ($parityTuningCfg["parityTuning$type"]) return true;
+	return false;
+}
+
+// Tell the user, once each time it is switched on, that Unraid's own option replaces the increments set here
+
+function reportCumulative() {
+	global $parityTuningCumulative;
+	if (!$parityTuningCumulative || !incrementsWanted()) {
+		parityTuningDeleteFile(PARITY_TUNING_CUMULATIVE_FILE);
+	} else if (!file_exists(PARITY_TUNING_CUMULATIVE_FILE)) {
+		createMarkerFile(PARITY_TUNING_CUMULATIVE_FILE);
+		sendNotification(_('Increments are left to Unraid'), cumulativeText(), 'warning');
+	}
+}
+
 //       ~~~~~~~~~~~~~~~~~
 function updateCronEntries() {
 //       ~~~~~~~~~~~~~~~~~
@@ -1891,12 +1922,7 @@ function updateCronEntries() {
 
 //   TODO:  Think this can always be set as checks now made elsewhere as when to action
 	// Handle pause/resume of any operation type that has been specified to use increments
-	if ($parityTuningCfg['parityTuningScheduled'] 
-	 || $parityTuningCfg['parityTuningManual']
-	 || $parityTuningCfg['parityTuningAutomatic']
-	 || $parityTuningCfg['parityTuningClear']
-	 || $parityTuningCfg['parityTuningRecon']) {
-//
+	if (incrementsWanted()) {
 		$pausetime = '0';
 		$resumetime = '0';
 		switch ($parityTuningCfg['parityTuningFrequency']) {

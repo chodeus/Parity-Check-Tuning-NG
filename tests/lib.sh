@@ -75,7 +75,7 @@ SH
 while [ \$# -gt 0 ]; do case "\$1" in -s) s=\${2#* } ;; -d) d=\$2 ;; esac; shift 2; done
 echo "\$s | \$d" >> "$root/notify.log"
 SH
-  printf '[display]\nhot="45"\nmax="55"\nhotssd="60"\nmaxssd="70"\n[notify]\nsystem="*/1 * * * *"\n[parity]\nwrite="NOCORRECT"\n' > "$plugins/dynamix/default.cfg"
+  printf '[display]\nhot="45"\nmax="55"\nhotssd="60"\nmaxssd="70"\n[notify]\nsystem="*/1 * * * *"\n[parity]\nmode="0"\nhour="0 0"\ndotm="1"\nmonth="1"\nday="0"\ncron=""\nwrite="NOCORRECT"\n' > "$plugins/dynamix/default.cfg"
   touch "$root/usr/local/emhttp/webGui/include/CustomMerge.php"
   # shellcheck disable=SC2016
   echo '<?php function get_nvme_info($device, $info) { return [70, 80]; }' > "$plugins/dynamix/include/Wrappers.php"
@@ -90,6 +90,7 @@ var() {  # mdResync, mdResyncPos, sbSynced2; the operation began on 2026 Dec 7 a
 }
 mover_starts() { echo 4242 > "$root/var/run/mover.pid"; mkdir -p "$root/proc/4242"; printf '%s\0' "$@" > "$root/proc/4242/cmdline"; }
 mover_ends() { rm -r "$root/var/run/mover.pid" "$root/proc/4242"; }
+unraid_parity() { printf '%s="%s"\n' "$@" >> "$root/boot/config/plugins/dynamix/dynamix.cfg"; }  # name, value, ... as on Unraid's Scheduler page
 setting() { echo "$1=\"$2\"" >> "$flash/parity.check.tuning.cfg"; }
 plugin() { PATH="$root/bin:$PATH" php -d short_open_tag=1 -d date.timezone=UTC "$plugin/parity.check.tuning.php" "$@" 2>&1; }
 parity_check() { ln -sf "$plugin/parity.check.tuning.php" "$root/bin/parity.check"; PATH="$root/bin:$PATH" php -d short_open_tag=1 -d date.timezone=UTC "$root/bin/parity.check" "$@" 2>&1; }

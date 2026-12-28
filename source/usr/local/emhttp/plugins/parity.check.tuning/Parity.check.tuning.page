@@ -41,29 +41,17 @@ function initialiseParityTuning(form) {
 
 <? parityTuningLoggerTesting("Parity Tuning settings page being displayed");?>
   
-  // Force options that require parity to be present to the 'No' valueset to 
-  // or Cumulative at Unraid level as then plugin cannot handle increments
-  // ... and then also hide them
-  <? if ($parityTuningNoParity || $parityTuningCumulative):?>
+  // Force options that require parity to be present to the 'No' value and hide them
+  <? if ($parityTuningNoParity):?>
 	form.parityTuningRecon.value = "0";
 	form.parityTuningClear.value = "0";
-  <?else:?>
+  <?elseif (!$parityTuningCumulative):?>
   	document.getElementById('parityTuningClearDisplay').style.display  = "inline";
 	document.getElementById('parityTuningReconDisplay').style.display  = "inline";
   <?endif;?>
 
-  // Force options that cannot be used if Cumulative set to Yes to 'No'
-  <? if ($parityTuningCumulative):?>  
-    // Give warning if user has just activated Cumulative mode at Unraid level
-	if	(form.parityTuningScheduled.value == "1") {
-		swal({title: "_(Incompatible options)_",
-			  text: "_(The Unraid Cumulative Parity Check setting must be set to No if you want to use the Parity Check Tuning NG plugin to run Array operations in increments)_",
-			  type: "error"});
-	}
-	form.parityTuningScheduled.value="0";
-	form.parityTuningAutomatic.value="0";
-	form.parityTuningManual.value="0";
-  <?else:?>
+  // Hidden while Unraid makes the increments, but kept for when it no longer does
+  <? if (!$parityTuningCumulative):?>
 	document.getElementById('parityTuningScheduledDisplay').style.display  = "inline";
 	document.getElementById('parityTuningAutomaticDisplay').style.display  = "inline";
 	document.getElementById('parityTuningManualDisplay').style.display  = "inline";
@@ -83,7 +71,8 @@ function initialiseParityTuning(form) {
 // Fields to be enabled/disabled or hidden/shown as appropriate and any forced values for fields
 
 function presetParityTuning(form) {
-  if ((form.parityTuningManual.value == '0')
+  if (<?=$parityTuningCumulative ? 'true' : 'false'?>
+  || (form.parityTuningManual.value == '0')
   && (form.parityTuningScheduled.value == '0')
   && (form.parityTuningAutomatic.value == '0')
   && (form.parityTuningClear.value == '0')
@@ -141,6 +130,7 @@ function presetParityTuning(form) {
 		form.parityTuningLogTarget.style.display = "inline";
 		break;
   }
+  showStartNote(form);
 }
 
 function confirmReconYes(form) {
@@ -177,7 +167,7 @@ function checkCustom(fld) {
 	return true;
 }
 
-// How long an increment is, in minutes, and how often they come
+// When increments start and stop, how long one is and how often they come, all in minutes
 
 function incrementTimes(form) {
 	var week = form.parityTuningFrequency.value == "2";
@@ -185,7 +175,45 @@ function incrementTimes(form) {
 		return (Number(week ? form["parityTuning" + when + "Day"].value : 0) * 24 + Number(form["parityTuning" + when + "Hour"].value)) * 60 + Number(form["parityTuning" + when + "Minute"].value);
 	};
 	var period = (week ? 7 : 1) * 24 * 60;
-	return {length: (minutes("Pause") - minutes("Resume") + period) % period, period: period};
+	var resume = minutes("Resume"), pause = minutes("Pause");
+	return {resume: resume, pause: pause, length: (pause - resume + period) % period, period: period};
+}
+
+var dayNames = <?=json_encode(array_map(function($day) { return ucfirst(_($day, 0)); }, $days))?>;
+
+function fill(text, values) {
+	return values.reduce(function(filled, value) { return filled.replace("%s", value); }, text);
+}
+
+// A time as the page shows it, with its day if increments are weekly
+
+function timeText(time, period) {
+	var two = function(number) { return String(number).padStart(2, "0"); };
+	return (period > 1440 ? dayNames[Math.floor(time / 1440)] + " " : "") + two(Math.floor(time % 1440 / 60)) + ":" + two(time % 60);
+}
+
+function hoursText(minutes) {
+	return Math.round(minutes / 6) / 10;
+}
+
+var unraidStart = <?=json_encode(unraidCheckStart())?>;
+
+// Unraid starts its check at a time of its own. Up to an hour early is no mistake: the default hours start just after midnight
+
+function showStartNote(form) {
+	var note = document.getElementById("parityTuningStartNote");
+	note.style.display = "none";
+	if (!unraidStart || form.parityTuningScheduled.value == "0" || form.parityTuningFrequency.value == "1") return;
+	var times = incrementTimes(form);
+	var early = function(start) { return (times.resume - start + times.period) % times.period; };
+	var starts = times.period == 1440 ? [unraidStart.time] : unraidStart.days.map(function(day) { return day * 1440 + unraidStart.time; });
+	var start = starts.find(function(start) { return early(start) > 60 && times.period - early(start) >= times.length; });
+	if (start === undefined || times.length == 0) return;
+	note.textContent = fill(<?=json_encode(_("Unraid starts the parity check at %s, but this plugin's hours are %s to %s") . '. '
+		. _('The check will not wait for those hours and will run until %s') . '. '
+		. _('To fix this, go to Settings → Scheduler → Parity Check and set the start to about %s, or change the resume and pause times on this page') . '.')?>,
+		[start, times.resume, times.pause, times.pause, times.resume].map(function(time) { return timeText(time, times.period); }));
+	note.style.display = "block";
 }
 
 function sameTimes() {
@@ -195,13 +223,16 @@ function sameTimes() {
 }
 
 function checkTimeRange(form) {
+	showStartNote(form);
 	if (form.parityTuningFrequency.value == "1") return;
 	var times = incrementTimes(form);
 	if (times.length == 0) {
 		sameTimes();
 	} else if (times.length > times.period / 2) {
+		var text = times.period == 1440 ? <?=json_encode(_('With these times array operations can run for %s hours a day'))?> : <?=json_encode(_('With these times array operations can run for %s hours a week'))?>;
 		swal({title: "<?=_('Pause and Resume times')?>?",
-			  text:"<?=_('With these times array operations can run for more than half of the time')?>.  <?=_('Are you sure these are the right way around')?>?",
+			  text: fill(text + <?=json_encode('. ' . _('If that is the wrong way around, swap them: resume at %s and pause at %s') . '.')?>,
+			             [hoursText(times.length), timeText(times.pause, times.period), timeText(times.resume, times.period)]),
 			  type:"warning"});
 	}
 }
@@ -354,6 +385,10 @@ $(function() {
 >* If you have no parity disk or if as many drives are disabled as you have parity drives then a **Read Check** is carried out rather than a **Parity Check** to ensure that all the remaining drives can be read without error.
 :end
 
+
+<?if ($parityTuningCumulative):?>
+<div class="orange-text"><?=htmlspecialchars(cumulativeText())?></div>
+<?endif;?>
 
 <div id="parityTuningScheduledDisplay" markdown="1" style="display:none">
 <?= sprintf(_('Use increments for %s %s'), _('scheduled'), ($parityTuningNoParity ? _('Read Check') : _('Parity Check'))); ?>:
@@ -554,6 +589,8 @@ _(Increment pause time)_:
 >
 >You also want to make sure that the time allocated to running increments is sufficient to expect the parity check to run to completion before the next check is scheduled to start. Since most people only schedule parity checks to run infrequently (e.g. Monthly or Quarterly) then this is unlikely to be an issue but it is something to take into consideration.  
 :end
+
+<div id="parityTuningStartNote" class="orange-text" style="display:none"></div>
 
 _(Send notifications for Pause or Resume of increments)_:
 : <select name="parityTuningNotify" 

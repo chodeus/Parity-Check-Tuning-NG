@@ -114,10 +114,24 @@ if (file_exists(PARITY_TUNING_EMHTTP_DISKS_FILE)) {
 }
 
 
-// Plugin cannot handle increments if standard Unbraid setting set to cumulative
-$parityTuningCumulative = $dynamixCfg['parity']['cumulative'] ?? '0';  // Assume 0 if not set
+// Unraid makes the increments itself. Without parity, or on no schedule or a daily one, it does not, though the option can still be saved as on
+$parityTuningCumulative = ($dynamixCfg['parity']['cumulative'] ?? 0) && $dynamixCfg['parity']['mode'] > 1 && empty($parityTuningNoParity);
 if ($parityTuningCumulative) {
 	parityTuningLoggerTesting ("Cumulative option set at Unraid level");
+}
+
+function cumulativeText() {
+	return _("Unraid's Cumulative parity check is on, so Unraid splits the check itself and this plugin leaves the splitting alone") . '. '
+		 . _('To let the plugin do it, go to Settings → Scheduler → Parity Check, set "Cumulative parity check" to No and click Apply') . '.';
+}
+
+// When Unraid starts its check: the minute of the day, and the weekdays if those are fixed. Null without a schedule
+function unraidCheckStart() {
+	global $dynamixCfg;
+	$parity = $dynamixCfg['parity'];
+	if ($parity['mode'] < 1 || !preg_match('/^(\d+) (\d+)$/', $parity['hour'], $at)) return null;
+	$fixed = in_array($parity['mode'], [2, 5]) && $parity['day'] != '*';	// other schedules keep the day of an earlier one
+	return ['time' => $at[2] * 60 + $at[1], 'days' => $fixed ? array_map('intval', explode(',', $parity['day'])) : []];
 }
 
 // Decide if backup plugin installed
