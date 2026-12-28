@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2026.12.28.1 (beta)
 
 - Renamed to Parity Check Tuning NG. It installs over Parity Check Tuning and keeps your settings
 - The donate button is removed, and the text of the licence (GNU GPL version 2) comes with the plugin

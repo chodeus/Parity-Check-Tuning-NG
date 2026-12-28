@@ -2,14 +2,14 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name "parity.check.tuning">
 <!ENTITY author "Dave Walker (itimpi), chodeus">
-<!ENTITY version "2026.04.24">
+<!ENTITY version "2026.12.28.1">
 <!ENTITY launch "Settings/Scheduler">
 <!ENTITY plugin "parity.check.tuning">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY github "chodeus/Parity-Check-Tuning-NG">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/beta/&plugin;.plg">
 <!ENTITY emhttp "/usr/local/emhttp/plugins/&plugin;">
-<!ENTITY md5 "bc77be70c05e190752d589fde5b99bda">
+<!ENTITY md5 "07aefda0507cd4044eb93fb40e11b803">
 ]>
 <PLUGIN name="&name;" 
 	author="&author;" 
@@ -23,6 +23,25 @@
 <multiLanguage>true</multiLanguage>
 
 <CHANGES>
+
+###2026.12.28.1
+- Renamed to Parity Check Tuning NG. It installs over Parity Check Tuning and keeps your settings
+- The donate button is removed, and the text of the licence (GNU GPL version 2) comes with the plugin
+- Fixed: The server is shut down when an array disk gets too hot, if you have that option on. Before, it did nothing unless "Shutdown server when array operation completes" was on too
+- Fixed: "Shutdown server when array operation completes" no longer shuts it down after a cancelled check, an array stop or a power cut
+- Fixed: A check is paused only for Unraid's mover (or Mover Tuning's), not for any program with mover in its name, and one you paused by hand stays paused when mover or a backup ends
+- Fixed: Pauses for hot disks: temperature settings in Fahrenheit, limits for SSDs, false readings and empty fields, and no resume while mover runs or outside the increment hours
+- Fixed: Increments: weekly ones go by the day as well as the time, automatic checks after an unclean shutdown pause outside the hours, and two parity disks no longer count as none
+- Fixed: The parity history has the right times after a pause for heat and one line for a cancelled check, and older lines are no longer overwritten or removed
+- Fixed: Notifications say if mover or a backup paused or resumed the check, and `parity.check status` says what is running
+- Fixed: Crash when a scheduled resume came during a partial check. The list of sectors in the parity history opens again
+- Fixed: Uninstalling puts Unraid's own files back without a reboot, a failed download keeps the installed version, and installing no longer changes the permissions of system folders
+- Fixed: A check keeps its place when the array takes minutes to stop or start, one that finishes meanwhile is reported, and the result and the pause notifications count the errors found before the restart
+- Fixed: Notifications are sent on servers whose notification settings were never saved, and none come about a mover or backup that changes nothing for a paused check
+- Fixed: Parity history: the right run time and speed for a check paused with Unraid's own button or cut off by an array stop, no made-up speed for a cancelled one, and the right size and result for a rebuild
+- Fixed: `parity.check check` follows Unraid's "write corrections" setting (it was the wrong way round), `resume` and `pause` say why nothing happens, and `help` is no error
+- Fixed: Settings page: the Defaults button works, the warnings about times are right, and its texts can be translated
+- Fixed: Parity Problems Assistant: it shows the chosen range type, starts at or before the percentage you type, refuses a reversed range or sectors typed with separators, and says why a check cannot start
 
 ###2026.04.24
  - Fix: Assistant page was not changing start end point text to match selected type.
