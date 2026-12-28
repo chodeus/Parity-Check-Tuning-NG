@@ -11,10 +11,11 @@ step() { manifest "//FILE[$1]/INLINE" | moved > "$root/step.sh"; PATH="$root/bin
 install() {
   local unpack
   read -ra unpack <<<"$(manifest "//FILE[contains(@Name, '.txz')]/@Run")"
-  touch "$flash/$name-$version.txz"
+  mkdir -p "$flash" && touch "$flash/$name-$version.txz"
   PATH="$root/bin:$PATH" "${unpack[@]}" "$flash/$name-$version.txz" && step "INLINE and not(@Method)"
 }
 remove() { step "@Method='remove'"; }
+says() { if grep -qF -- "$1" "$root/step.log"; then echo yes; else echo no; fi; }
 waiting() { if [ -e "$flash/$name.waiting" ]; then echo yes; else echo no; fi; }
 records() { (cd "$root/var/log/packages" && echo *); }
 mdcmd() { if grep -q "$name.php" "$root/usr/local/sbin/mdcmd"; then echo plugin; else cat "$root/usr/local/sbin/mdcmd"; fi; }
@@ -44,15 +45,21 @@ touch "$flash/$name-2026.04.24.txz" "$root/var/log/packages/$name-2026.04.24" "$
 mkdir "$plugin"
 echo 'parityTuningHotAction="kept"' > "$flash/$name.cfg"
 echo 2026.04.24 > "$plugin/$name.version"
-touch "$flash/$name.mover"
+touch "$flash/$name.mover" "$plugin/Parity.check.refresh.page" "$plugin/Parity.check.entries.php"
 install
 check "installing over the original succeeds" "$?" 0
 check "and puts the plugin's mdcmd in place" "$(mdcmd)" plugin
 check "and keeps the settings" "$(grep -c kept "$flash/$name.cfg")" 1
 check "and leaves only this version's package on the flash drive" "$(cd "$flash" && echo *.txz)" "$name-$version.txz"
 check "and a check that the original paused for mover will resume" "$(waiting)" yes
+check "and the original's files that this plugin does not have are gone" "$(cd "$plugin" && find . -name 'Parity.check.*' | sort | tr '\n' ' ')" "./Parity.check.problems.page ./Parity.check.tuning.page "
+check "and the text says installed, not updated" "$(says 'Parity Check Tuning NG — Installed')" yes
+check "and names who maintains it, and the original's author" "$(says '2026-present  chodeus')$(says 'Dave Walker, itimpi')" yesyes
 rm "$flash/$name.waiting"
+version=2026.12.27.2
 install
+check "installing over an earlier version of this plugin says updated" "$(says 'Parity Check Tuning NG — Updated')$(says "Version: $version")" yesyes
+check "and leaves only the new version's package on the flash drive" "$(cd "$flash" && echo *.txz)" "$name-$version.txz"
 rm -r "$plugin"
 touch "$flash/$name.stopping"
 install
@@ -68,4 +75,8 @@ check "and puts Unraid's mdcmd back" "$(mdcmd)" "Unraid's mdcmd"
 check "and Unraid's history script" "$(cat "$plugins/dynamix/scripts/parity_history")" "Unraid's history script"
 check "and leaves no record that would stop any version from being unpacked later" "$(records)" "another-1.0"
 check "and no files or settings" "$(ls -d "$plugin" "$flash" "$root/usr/local/bin/parity.check" 2>/dev/null)" ""
+
+install
+check "a first install says installed" "$(says 'Parity Check Tuning NG — Installed')" yes
+check "and its settings are the defaults" "$(cmp "$plugin/default.cfg" "$flash/$name.cfg" && echo same)" same
 exit "$failed"
