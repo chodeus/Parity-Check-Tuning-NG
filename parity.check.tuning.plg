@@ -2,14 +2,14 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name "parity.check.tuning">
 <!ENTITY author "chodeus">
-<!ENTITY version "2026.12.28.2">
+<!ENTITY version "2026.12.28.3">
 <!ENTITY launch "Settings/Scheduler">
 <!ENTITY plugin "parity.check.tuning">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY github "chodeus/Parity-Check-Tuning-NG">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/beta/&plugin;.plg">
 <!ENTITY emhttp "/usr/local/emhttp/plugins/&plugin;">
-<!ENTITY md5 "46ce8c81e04233e0168d047493ffcf75">
+<!ENTITY md5 "3d6870ebe706fdde1060d39b0ab320c4">
 ]>
 <PLUGIN name="&name;" 
 	author="&author;" 
@@ -23,6 +23,9 @@
 <multiLanguage>true</multiLanguage>
 
 <CHANGES>
+
+###2026.12.28.3
+- Fixed: The text shown after an install or update names chodeus as the maintainer, and credits Dave Walker (itimpi) as the author of Parity Check Tuning
 
 ###2026.12.28.2
 - Improved: The text shown after an install or update says what the plugin does, where its settings are and who maintains it

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2026.12.28.3 (beta)
 
 - Fixed: The text shown after an install or update names chodeus as the maintainer, and credits Dave Walker (itimpi) as the author of Parity Check Tuning
 
