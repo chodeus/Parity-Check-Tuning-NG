@@ -1,7 +1,7 @@
 <?xml version="1.0" standalone="yes"?>
 <!DOCTYPE PLUGIN [
 <!ENTITY name "parity.check.tuning">
-<!ENTITY author "Dave Walker (itimpi), chodeus">
+<!ENTITY author "chodeus">
 <!ENTITY version "2026.12.28.1">
 <!ENTITY launch "Settings/Scheduler">
 <!ENTITY plugin "parity.check.tuning">
@@ -605,12 +605,10 @@ The 'post-install' script
     # Set up option for CLI usage
 	rm -f /usr/local/bin/parity.check
     ln -s /usr/local/emhttp/plugins/&plugin;/&plugin;.php /usr/local/bin/parity.check
-	echo "Created parity.check" CLI command.
 	
 	# If new install set plugin cfg file to defaults
 	if [ ! -f /boot/config/plugins/&plugin;/&plugin;.cfg ]; then
 		cp /usr/local/emhttp/plugins/&plugin;/default.cfg /boot/config/plugins/&plugin;/&plugin;.cfg
-		echo "Default settings installed"
 	fi
 	
     # A failure here is reported and the install goes on: the plugin still works without them
@@ -621,16 +619,45 @@ The 'post-install' script
 	old=$(cat /usr/local/emhttp/plugins/&plugin;/&plugin;.version 2>/dev/null)
 	if [ -n "$old" ] &amp;&amp; [[ $old &lt; 2026.12 ]] &amp;&amp; { [ -f "$state.mover" ] || [ -f "$state.backup" ]; }; then touch "$state.waiting"; fi
 	echo &version; > /usr/local/emhttp/plugins/&plugin;/&plugin;.version
+	# Left behind by the original plugin until the next reboot
+	rm -f &plugdir;/Parity.check.refresh.page
 	# dump current config settings and set up initial cron schedules
     /usr/local/emhttp/plugins/&plugin;/&plugin;.php "config"
     # The packages of earlier versions, now that this one is in place
     find /boot/config/plugins/&plugin; -maxdepth 1 -name "&plugin;-*.txz" ! -name "&plugin;-&version;.txz" -delete
+    action=Installed
+    if [ -n "$old" ] &amp;&amp; [[ ! $old &lt; 2026.12 ]]; then action=Updated; fi
     echo ""
-    echo "----------------------------------------------------"
-    echo " Parity Check Tuning NG has been installed."
-    echo " Copyright 2019-2025, Dave Walker (itimpi)"
-    echo " Version: &version;"
-    echo "----------------------------------------------------"
+    echo "  ██████╗   ██████╗ ████████╗  ███╗   ██╗  ██████╗"
+    echo "  ██╔══██╗ ██╔════╝ ╚══██╔══╝  ████╗  ██║ ██╔════╝"
+    echo "  ██████╔╝ ██║         ██║     ██╔██╗ ██║ ██║  ███╗"
+    echo "  ██╔═══╝  ██║         ██║     ██║╚██╗██║ ██║   ██║"
+    echo "  ██║      ╚██████╗    ██║     ██║ ╚████║ ╚██████╔╝"
+    echo "  ╚═╝       ╚═════╝    ╚═╝     ╚═╝  ╚═══╝  ╚═════╝"
+    echo ""
+    echo "  Parity Check Tuning NG — $action"
+    echo "  Version: &version;"
+    echo ""
+    echo "  ──────────────────────────────────────────────────"
+    echo ""
+    if [ -n "$old" ]; then
+      echo "  ⚠  If the Plugins page or the settings page still shows the"
+      echo "     old version, HARD-REFRESH your browser (Ctrl/Cmd+Shift+R)."
+      echo ""
+    fi
+    echo "  Runs parity checks, rebuilds and disk clears in parts, at"
+    echo "  the hours you choose. It can pause them for hot disks, mover"
+    echo "  and backups, and continue them after a restart."
+    echo ""
+    echo "  Settings: Settings → Scheduler → Parity Check Tuning NG"
+    echo "  Command:  parity.check help"
+    echo ""
+    echo "  Maintained by:"
+    echo "    2026-present  chodeus (Parity Check Tuning NG)"
+    echo "    2019-2026     Dave Walker, itimpi (Parity Check Tuning)"
+    echo ""
+    echo "  GitHub:  github.com/&github;"
+    echo "  Issues:  github.com/&github;/issues"
     echo ""
   </INLINE>
 </FILE>
