@@ -45,12 +45,12 @@ function initialiseParityTuning(form) {
   <? if ($parityTuningNoParity):?>
 	form.parityTuningRecon.value = "0";
 	form.parityTuningClear.value = "0";
-  <?elseif (!$parityTuningCumulative):?>
+  <?else:?>
   	document.getElementById('parityTuningClearDisplay').style.display  = "inline";
 	document.getElementById('parityTuningReconDisplay').style.display  = "inline";
   <?endif;?>
 
-  // Hidden while Unraid makes the increments, but kept for when it no longer does
+  // Hidden while Unraid splits the checks, but kept for when it no longer does
   <? if (!$parityTuningCumulative):?>
 	document.getElementById('parityTuningScheduledDisplay').style.display  = "inline";
 	document.getElementById('parityTuningAutomaticDisplay').style.display  = "inline";
@@ -71,12 +71,8 @@ function initialiseParityTuning(form) {
 // Fields to be enabled/disabled or hidden/shown as appropriate and any forced values for fields
 
 function presetParityTuning(form) {
-  if (<?=$parityTuningCumulative ? 'true' : 'false'?>
-  || (form.parityTuningManual.value == '0')
-  && (form.parityTuningScheduled.value == '0')
-  && (form.parityTuningAutomatic.value == '0')
-  && (form.parityTuningClear.value == '0')
-  && (form.parityTuningRecon.value == '0')) {
+  var types = <?=json_encode($parityTuningCumulative ? ['Clear', 'Recon'] : ['Manual', 'Scheduled', 'Automatic', 'Clear', 'Recon'])?>;
+  if (types.every(function(type) { return form["parityTuning" + type].value == '0'; })) {
     document.getElementById('parityTuningIncrementDisplay').style.display = "none"; 
   } else {
     document.getElementById('parityTuningIncrementDisplay').style.display = "inline"; 
@@ -196,7 +192,7 @@ function hoursText(minutes) {
 	return Math.round(minutes / 6) / 10;
 }
 
-var unraidStart = <?=json_encode(unraidCheckStart())?>;
+var unraidStart = <?=json_encode($parityTuningCumulative ? null : unraidCheckStart())?>;
 
 // Unraid starts its check at a time of its own. Up to an hour early is no mistake: the default hours start just after midnight
 
@@ -209,7 +205,7 @@ function showStartNote(form) {
 	var starts = times.period == 1440 ? [unraidStart.time] : unraidStart.days.map(function(day) { return day * 1440 + unraidStart.time; });
 	var start = starts.find(function(start) { return early(start) > 60 && times.period - early(start) >= times.length; });
 	if (start === undefined || times.length == 0) return;
-	note.textContent = fill(<?=json_encode(_("Unraid starts the parity check at %s, but this plugin's hours are %s to %s") . '. '
+	note.innerHTML = fill(<?=json_encode(_('Unraid starts the parity check at %s, but the hours of this plugin are %s to %s') . '. '
 		. _('The check will not wait for those hours and will run until %s') . '. '
 		. _('To fix this, go to Settings → Scheduler → Parity Check and set the start to about %s, or change the resume and pause times on this page') . '.')?>,
 		[start, times.resume, times.pause, times.pause, times.resume].map(function(time) { return timeText(time, times.period); }));
@@ -387,7 +383,7 @@ $(function() {
 
 
 <?if ($parityTuningCumulative):?>
-<div class="orange-text"><?=htmlspecialchars(cumulativeText())?></div>
+<div class="orange-text"><?=cumulativeText()?></div>
 <?endif;?>
 
 <div id="parityTuningScheduledDisplay" markdown="1" style="display:none">

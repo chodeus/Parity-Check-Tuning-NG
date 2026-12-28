@@ -42,7 +42,7 @@ PHP
   cat > "$root/usr/local/emhttp/webGui/include/Translations.php" <<'PHP'
 <?php
 function parse_plugin($name) {}
-if (!function_exists('_')) { function _($text) { return $text; } }
+if (!function_exists('_')) { function _($text) { return str_replace("'", '&apos;', $text); } }
 PHP
 }
 

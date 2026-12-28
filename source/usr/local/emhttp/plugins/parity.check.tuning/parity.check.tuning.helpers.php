@@ -114,15 +114,21 @@ if (file_exists(PARITY_TUNING_EMHTTP_DISKS_FILE)) {
 }
 
 
-// Unraid makes the increments itself. Without parity, or on no schedule or a daily one, it does not, though the option can still be saved as on
+// Unraid makes the increments of checks itself. Without parity, or on no schedule or a daily one, it does not, though the option can still be saved as on
 $parityTuningCumulative = ($dynamixCfg['parity']['cumulative'] ?? 0) && $dynamixCfg['parity']['mode'] > 1 && empty($parityTuningNoParity);
 if ($parityTuningCumulative) {
 	parityTuningLoggerTesting ("Cumulative option set at Unraid level");
 }
 
 function cumulativeText() {
-	return _("Unraid's Cumulative parity check is on, so Unraid splits the check itself and this plugin leaves the splitting alone") . '. '
+	return _('Cumulative parity check is on in Unraid, so Unraid splits the check itself and this plugin leaves that alone') . '. '
 		 . _('To let the plugin do it, go to Settings → Scheduler → Parity Check, set "Cumulative parity check" to No and click Apply') . '.';
+}
+
+// Its script for this only acts on a check of parity, not on a read check, a rebuild or a clear
+function splitByUnraid($action) {
+	global $parityTuningCumulative;
+	return $parityTuningCumulative && startsWith($action, 'check P');
 }
 
 // When Unraid starts its check: the minute of the day, and the weekdays if those are fixed. Null without a schedule

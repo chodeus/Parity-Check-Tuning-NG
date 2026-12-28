@@ -8,7 +8,7 @@ set -uo pipefail
 webgui() {
   cat > "$root/usr/local/emhttp/webGui/include/Translations.php" <<'PHP'
 <?php
-function _($text, $do = -1) { return $do === 0 ? "~day $text~" : "~$text~"; }
+function _($text, $do = -1) { return $do === 0 ? "~day $text~" : '~' . str_replace("'", '&apos;', $text) . '~'; }
 function translate($key) { return true; }
 function parse_plugin($name) {}
 function mk_option($select, $value, $text) { return "<option value='$value'" . ($value == $select ? ' selected' : '') . ">$text</option>"; }
@@ -106,8 +106,8 @@ check "and so may 01:00 to 23:00" "$(increments 'change("parityTuningFrequency",
 $(swapped '22 hours a day' 23:00 01:00)"
 
 # What the page says about the time Unraid starts its check at, if anything
-start() { increments "$1; say(ids.parityTuningStartNote.style.display == 'none' ? 'fits' : ids.parityTuningStartNote.textContent.replace(/~/g, ''))" | tail -1; }
-clash() { echo "Unraid starts the parity check at $1, but this plugin's hours are $2 to $3. The check will not wait for those hours and will run until $3. To fix this, go to Settings → Scheduler → Parity Check and set the start to about $2, or change the resume and pause times on this page."; }
+start() { increments "$1; say(ids.parityTuningStartNote.style.display == 'none' ? 'fits' : ids.parityTuningStartNote.innerHTML.replace(/~/g, ''))" | tail -1; }
+clash() { echo "Unraid starts the parity check at $1, but the hours of this plugin are $2 to $3. The check will not wait for those hours and will run until $3. To fix this, go to Settings → Scheduler → Parity Check and set the start to about $2, or change the resume and pause times on this page."; }
 array; webgui
 hours 21 7
 check "nothing is said about the start of a check that is not scheduled" "$(start '')" fits
@@ -136,11 +136,16 @@ check "a day left over from an earlier schedule does not" "$(start '')" fits
 array; webgui
 hours 3 3
 unraid_parity mode 2 cumulative 1 duration 6 frequency 7
-cumulative="Unraid's Cumulative parity check is on, so Unraid splits the check itself and this plugin leaves the splitting alone. To let the plugin do it, go to Settings → Scheduler → Parity Check, set \"Cumulative parity check\" to No and click Apply."
-told() { sed -n 's/^<div class="orange-text">\(.*\)<\/div>$/\1/p' "$root/page.html" | php -r 'echo str_replace("~", "", html_entity_decode(stream_get_contents(STDIN), ENT_QUOTES));'; }
-check "while Unraid makes the increments, the options for them are hidden but not lost" \
-  "$(increments 'say(["Scheduled", "Manual", "Automatic", "Clear", "Recon", "Increment"].filter(o => ids["parityTuning" + o + "Display"].style.display == "inline").length, form.parityTuningScheduled.value); apply()')" "0 1
+cumulative="Cumulative parity check is on in Unraid, so Unraid splits the check itself and this plugin leaves that alone. To let the plugin do it, go to Settings → Scheduler → Parity Check, set \"Cumulative parity check\" to No and click Apply."
+told() { sed -n 's/^<div class="orange-text">\(.*\)<\/div>$/\1/p' "$root/page.html" | php -r 'echo str_replace("~", "", stream_get_contents(STDIN));'; }
+shown='["Scheduled", "Manual", "Automatic", "Clear", "Recon", "Increment"].filter(o => ids["parityTuning" + o + "Display"].style.display == "inline").join()'
+check "while Unraid splits the checks, the options for those are hidden but not lost" "$(increments "say($shown, form.parityTuningScheduled.value); apply()")" "Clear,Recon 1
 saved"
+check "while the plugin can still split a rebuild" "$(increments "change('parityTuningRecon', '1'); say($shown); apply()" | tail -3)" "Clear,Recon,Increment
+$same
+not saved"
+unraid_parity hour "0 12"
+check "and the time Unraid starts its check at does not matter for that" "$(hours 21 7; start 'change("parityTuningRecon", "1")')" fits
 check "and the page says why, and how to change that" "$(told)" "$cumulative"
 unraid_parity mode 1
 check "with a daily schedule Unraid does not make them, whatever is still saved" "$(increments 'say(ids.parityTuningScheduledDisplay.style.display)')$(told)" inline

@@ -8,7 +8,7 @@ cumulative() {  # Unraid's hours: from that many hours from now, for three hours
   array
   unraid_parity mode 2 cumulative 1 frequency 1 duration 3 hour "0 $(hour "$1")"
 }
-told="Increments are left to Unraid | Unraid's Cumulative parity check is on, so Unraid splits the check itself and this plugin leaves the splitting alone. To let the plugin do it, go to Settings → Scheduler → Parity Check, set \"Cumulative parity check\" to No and click Apply."
+told="Increments are left to Unraid | Cumulative parity check is on in Unraid, so Unraid splits the check itself and this plugin leaves that alone. To let the plugin do it, go to Settings → Scheduler → Parity Check, set \"Cumulative parity check\" to No and click Apply."
 
 cumulative 23
 plugin monitor
@@ -48,18 +48,49 @@ setting parityTuningScheduled 0
 plugin monitor
 check "nothing is said if the plugin was not to make increments" "$(did)" ""
 
-for hours in "23:check resume" "2:"; do
-  cumulative "${hours%%:*}"
-  setting parityTuningHeat 1
-  outside
-  plugin monitor; did > /dev/null
+# Disks get hot and cool down again; the pause for it was so many hours ago
+hot_and_cool() {
+  setting parityTuningHeat 1; outside
+  plugin monitor
   disk disk1 temp 50
-  plugin monitor
-  check "hot disks pause it" "$(did | head -1)" "nocheck PAUSE"
+  plugin monitor; did > /dev/null
+  php -r "touch('$flash/parity.check.tuning.progress', time() - $1 * 3600);"
   disk disk1 temp 25
-  plugin monitor
-  check "and cooler ones resume it only in the hours of Unraid, here from $(hour "${hours%%:*}"):00" "$(did | head -1)" "${hours#*:}"
+  plugin monitor; did | head -1
+}
+began() { sed -i.b "s/^sbSynced=.*/sbSynced=\"$(($(date +%s) / 3600 * 3600 - 3598 - $1 * 86400))\"/" "$root/var/local/emhttp/var.ini"; }  # that many days ago, two seconds into Unraid's hours
+cumulative 23
+check "a check that was too hot is resumed in Unraid's hours" "$(hot_and_cool 5)" "check resume"
+cumulative 20
+check "but not when those ended meanwhile" "$(hot_and_cool 5)" ""
+cumulative 20
+check "unless Unraid had left it to run after them" "$(hot_and_cool 0)" "check resume"
+cumulative 23
+unraid_parity mode 3 frequency 7; began 2
+check "with one increment a week, not on another day" "$(hot_and_cool 40)" ""
+cumulative 23
+unraid_parity mode 3 frequency 7; began 7
+check "only a week later" "$(hot_and_cool 40)" "check resume"
+cumulative 23
+unraid_parity frequency 7; began 2
+check "a weekly schedule has an increment every day, whatever is still saved" "$(hot_and_cool 40)" "check resume"
+
+for action in "recon D1:parityTuningRecon" "clear:parityTuningClear" "check:parityTuningScheduled"; do
+  cumulative 23
+  sed -i.b "s/check P/${action%:*}/" "$root/var/local/emhttp/var.ini"
+  setting "${action#*:}" 1
+  plugin monitor; did > /dev/null
+  plugin pause
+  check "'${action%:*}' is not split by Unraid, so the plugin still pauses it" "$(did | head -1)" "nocheck PAUSE"
+  plugin resume
+  check "and resumes it" "$(did | head -1)" "check resume"
 done
+
+cumulative 23
+setting parityTuningShutdown 1
+echo "date +%s >> \"$root/seconds\"" >> "$root/usr/local/emhttp/webGui/scripts/notify"
+plugin monitor
+check "no two notifications are sent in one second, as Unraid drops the later one" "$(did | grep -c ' | ') $(sort -u "$root/seconds" | wc -l | tr -d ' ')" "2 2"
 
 cumulative 2
 rm "$flash/parity.check.tuning.scheduled"
