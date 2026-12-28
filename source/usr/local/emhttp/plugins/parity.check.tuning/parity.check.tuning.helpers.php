@@ -141,6 +141,15 @@ function unraidCheckStart() {
 	return ['time' => $at[2] * 60 + $at[1], 'days' => $fixed ? array_map('intval', explode(',', $parity['day'])) : []];
 }
 
+// Whether the check that Unraid starts on its schedule corrects: NOCORRECT for No, nothing for Yes.
+// The schedule itself comes first, because the saved setting can be missing and then reads as No
+function scheduledCheckMode() {
+	global $dynamixCfg;
+	$schedule = (string)@file_get_contents(PLUGINS_DIR . '/dynamix/parity-check.cron');
+	$write = preg_match('/mdcmd check(.*)&>/', $schedule, $option) ? trim($option[1]) : $dynamixCfg['parity']['write'];
+	return strtolower($write) == 'nocorrect' ? 'nocorrect' : 'correct';
+}
+
 // Decide if backup plugin installed
 
 $parityTuningNoBackup = !(file_exists(PARITY_TUNING_CABACKUP2_FILE)||file_exists(PARITY_TUNING_APPBACKUP_FILE));
