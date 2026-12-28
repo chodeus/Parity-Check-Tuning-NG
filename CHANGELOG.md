@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Renamed to Parity Check Tuning NG. It installs over Parity Check Tuning and keeps your settings
+- The donate button is removed, and the text of the licence (GNU GPL version 2) comes with the plugin
 - Fixed: The server is shut down when an array disk gets too hot, if you have that option on. Before, it did nothing unless "Shutdown server when array operation completes" was on too
 - Fixed: "Shutdown server when array operation completes" no longer shuts it down after a cancelled check, an array stop or a power cut
 - Fixed: A check is paused only for Unraid's mover (or Mover Tuning's), not for any program with mover in its name, and one you paused by hand stays paused when mover or a backup ends
@@ -18,8 +19,6 @@
 - Fixed: `parity.check check` follows Unraid's "write corrections" setting (it was the wrong way round), `resume` and `pause` say why nothing happens, and `help` is no error
 - Fixed: Settings page: the Defaults button works, the warnings about times are right, and its texts can be translated
 - Fixed: Parity Problems Assistant: it shows the chosen range type, starts at or before the percentage you type, refuses a reversed range or sectors typed with separators, and says why a check cannot start
-- Remove the donate button and add the licence (#10) (d01ad30)
-- Remove the old packages in archives/ (#9) (de6edcc)
 
 ## 2026.04.24
 
