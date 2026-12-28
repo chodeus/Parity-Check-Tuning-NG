@@ -40,10 +40,11 @@ jobs:
         env:
           BRANCH: ${{ github.base_ref || github.ref_name }}
         run: |
-          channel=stable
+          # main has no published package until its first stable: verify it there too after that
+          channel=stable verify=()
           # A pull request onto another one's branch is headed for beta too
-          [ "$BRANCH" = main ] || { channel=beta; BRANCH=beta; }
-          python3 .ops/scripts/plg_release.py check --changelog CHANGELOG.md --plg parity.check.tuning.plg --channel "$channel" --branch "$BRANCH"
+          [ "$BRANCH" = main ] || { channel=beta; BRANCH=beta; verify=(--verify-asset); }
+          python3 .ops/scripts/plg_release.py check --changelog CHANGELOG.md --plg parity.check.tuning.plg --channel "$channel" --branch "$BRANCH" "${verify[@]}"
 
       - name: Shell lint
         run: git ls-files -z '*.sh' | xargs -0 shellcheck -x
