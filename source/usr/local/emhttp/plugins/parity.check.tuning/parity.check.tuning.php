@@ -12,7 +12,7 @@
  * that relates to parity checking.
  *
  * Copyright 2019-2026, Dave Walker (itimpi).
- * Changed since December 2026 by chodeus for Parity Check Tuning NG, see CHANGELOG.md.
+ * Changed since December 2026 by chodeus for Parity Check Tuning NG: https://github.com/chodeus/Parity-Check-Tuning-NG
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License version 2,

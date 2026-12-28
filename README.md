@@ -22,4 +22,4 @@ The plugin includes extensive help built into the GUI.  The help for individual 
 
 ## Licence
 
-GNU General Public License, version 2 only: see [LICENSE](LICENSE). The original plugin is copyright Dave Walker (itimpi).
+GNU General Public License, version 2 only: see [LICENSE](LICENSE). The original plugin is copyright Dave Walker (itimpi); its history page is also copyright Lime Technology and Bergware International.
