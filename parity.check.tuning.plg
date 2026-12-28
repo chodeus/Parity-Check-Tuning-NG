@@ -640,11 +640,6 @@ The 'post-install' script
     echo ""
     echo "  ──────────────────────────────────────────────────"
     echo ""
-    if [ -n "$old" ]; then
-      echo "  ⚠  If the Plugins page or the settings page still shows the"
-      echo "     old version, HARD-REFRESH your browser (Ctrl/Cmd+Shift+R)."
-      echo ""
-    fi
     echo "  Runs parity checks, rebuilds and disk clears in parts, at"
     echo "  the hours you choose. It can pause them for hot disks, mover"
     echo "  and backups, and continue them after a restart."

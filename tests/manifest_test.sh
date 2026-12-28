@@ -55,7 +55,6 @@ check "and a check that the original paused for mover will resume" "$(waiting)" 
 check "and the original's files that this plugin does not have are gone" "$(cd "$plugin" && find . -name 'Parity.check.*' | sort | tr '\n' ' ')" "./Parity.check.problems.page ./Parity.check.tuning.page "
 check "and the text says installed, not updated" "$(says 'Parity Check Tuning NG — Installed')" yes
 check "and names who maintains it, and the original's author" "$(says '2026-present  chodeus')$(says 'Dave Walker, itimpi')" yesyes
-check "and asks for a hard refresh, as the browser may keep the old pages" "$(says HARD-REFRESH)" yes
 rm "$flash/$name.waiting"
 install
 check "installing over an earlier version of this plugin says updated" "$(says 'Parity Check Tuning NG — Updated')" yes
@@ -77,6 +76,5 @@ check "and no files or settings" "$(ls -d "$plugin" "$flash" "$root/usr/local/bi
 
 install
 check "a first install says installed" "$(says 'Parity Check Tuning NG — Installed')" yes
-check "and does not ask for a refresh of pages that were never there" "$(says HARD-REFRESH)" no
 check "and its settings are the defaults" "$(cmp "$plugin/default.cfg" "$flash/$name.cfg" && echo same)" same
 exit "$failed"
