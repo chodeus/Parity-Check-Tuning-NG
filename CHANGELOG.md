@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Improved: The notifications for a pause and a resume at the set hours say how many errors have been found so far
+- Fixed: `parity.check check` starts the kind of check that Unraid's schedule starts, correcting or not. When that setting was missing from Unraid's file, it always started one that does not correct
+
 ## 2026.12.28.4 (beta)
 
 - Improved: The settings page says what to change when Unraid starts its scheduled check outside the hours of the plugin
