@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Start the kind of check the schedule starts, and count errors in every warning (#17) (6f7141e)
+
 ## 2026.12.28.4 (beta)
 
 - Improved: The settings page says what to change when Unraid starts its scheduled check outside the hours of the plugin
