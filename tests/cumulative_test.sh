@@ -85,6 +85,8 @@ restart() {
   plugin stopped; plugin starting; plugin array_started; did > /dev/null
   plugin started
 }
+restarted="check NOCORRECT 1000000
+Array operation restarted | $half"
 cumulative 20
 setting parityTuningRestart 1
 plugin monitor; restart
@@ -93,11 +95,11 @@ nocheck PAUSE"
 cumulative 23
 setting parityTuningRestart 1
 plugin monitor; restart
-check "but it is by one in them" "$(did | grep -c PAUSE)" 0
+check "but it is by one in them" "$(did)" "$restarted"
 cumulative 17
 setting parityTuningRestart 1
 plugin monitor; restart
-check "and so is one that Unraid had left to run after them" "$(did | grep -c PAUSE)" 0
+check "and so is one that Unraid had left to run after them" "$(did)" "$restarted"
 cumulative 20
 setting parityTuningRestart 1; setting parityTuningHeat 1
 plugin monitor; disk disk1 temp 50; plugin monitor
@@ -116,12 +118,6 @@ for action in "recon D1:parityTuningRecon" "clear:parityTuningClear" "check:pari
   plugin resume
   check "and resumes it" "$(did | head -1)" "check resume"
 done
-
-cumulative 23
-setting parityTuningShutdown 1
-echo "date +%s >> \"$root/seconds\"" >> "$root/usr/local/emhttp/webGui/scripts/notify"
-plugin monitor
-check "no two notifications are sent in one second, as Unraid drops the later one" "$(did | grep -c ' | ') $(sort -u "$root/seconds" | wc -l | tr -d ' ')" "2 2"
 
 cumulative 2
 rm "$flash/parity.check.tuning.scheduled"

@@ -1564,7 +1564,6 @@ function sendNotification($msg, $desc = '', $type='normal', $link='/Settings/Sch
 //       ~~~~~~~~~~~~~~~~
 	global $dynamixCfg, $docroot;
 	global $parityTuningServer;
-	static $sent = 0;
     parityTuningLogger (_('Send notification') . ': ' . "$msg: $desc (type=$type link=$link)");
     if ($dynamixCfg['notify']['system'] == "" ) {
     	parityTuningLogger ('... ' . _('but suppressed as system notifications do not appear to be enabled'));
@@ -1576,10 +1575,22 @@ function sendNotification($msg, $desc = '', $type='normal', $link='/Settings/Sch
 	    	 . ' -s ' . escapeshellarg('[' . $parityTuningServer . "] $msg")
 	         . ($desc == '' ? '' : ' -d ' . escapeshellarg($desc));
     	parityTuningLoggerTesting ('... ' . _('using') . ' ' . $cmd);
-		if (time() == $sent) @time_sleep_until($sent + 1);	// Unraid drops a second one in the same second
+		waitToNotify();
     	exec ($cmd);
-		$sent = time();
     }
+}
+
+// Unraid drops a second notification of the same second, also if another process of this plugin sent the first.
+// Its script takes the time once it runs, which can be a second later, so leave two seconds between them
+
+function waitToNotify() {
+	$last = @fopen(PARITY_TUNING_NOTIFIED_FILE, 'c+');
+	if (!$last || !flock($last, LOCK_EX)) return;
+	$free = min((int)fread($last, 20), time()) + 2;	// min: the clock may have been set back
+	if (time() < $free) time_sleep_until($free);
+	rewind($last);
+	fwrite($last, time());
+	fclose($last);
 }
 
 // send a notification without checking if enabled.  Always add point reached.

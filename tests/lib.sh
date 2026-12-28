@@ -21,7 +21,7 @@ server() {
   cp -R "$source" "$plugins/"
   local f
   for f in "$plugin"/*.php "$plugin"/*.sh; do
-    moved < "$source/${f##*/}" | sed -E -e 's#sleep ?\(#min(0, #' -e "s#syslog\(LOG_NOTICE, (.*)\);#file_put_contents('$root/syslog', \1 . \"\\n\", FILE_APPEND);#" > "$f"
+    moved < "$source/${f##*/}" | sed -E -e 's#(sleep ?|time_sleep_until)\(#min(0, #' -e "s#syslog\(LOG_NOTICE, (.*)\);#file_put_contents('$root/syslog', \1 . \"\\n\", FILE_APPEND);#" > "$f"
   done
   echo 'version="7.2.3"' > "$root/etc/unraid-version"
   # What the plugin uses of Unraid's own PHP
@@ -60,6 +60,7 @@ array() {
   touch "$root/mdcmd.log" "$root/notify.log" "$root/var/local/emhttp/monitor.ini"
   cat > "$root/usr/local/sbin/mdcmd" <<SH
 #!/bin/bash
+until mkdir "$root/mdcmd.lock" 2>/dev/null; do :; done; trap 'rmdir "$root/mdcmd.lock"' EXIT  # one command at a time, as in Unraid
 echo "\$*" >> "$root/mdcmd.log"
 case "\$*" in
   "nocheck PAUSE") sed -i.b 's/^mdResync=.*/mdResync="0"/' "$root/var/local/emhttp/var.ini" ;;

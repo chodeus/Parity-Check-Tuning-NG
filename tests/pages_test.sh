@@ -147,6 +147,9 @@ told() { sed -n 's/^<div class="orange-text">\(.*\)<\/div>$/\1/p' "$root/page.ht
 shown='["Scheduled", "Manual", "Automatic", "Clear", "Recon", "Increment"].filter(o => ids["parityTuning" + o + "Display"].style.display == "inline").join()'
 check "while Unraid splits the checks, the options for those are hidden but not lost" "$(increments "say($shown, form.parityTuningScheduled.value); apply()")" "Clear,Recon 1
 saved"
+check "nor are those for a rebuild and a clear" "$(setting parityTuningRecon 1; setting parityTuningClear 1; hours 21 7; increments "say(form.parityTuningRecon.value, form.parityTuningClear.value); apply()")" "1 1
+saved"
+setting parityTuningRecon 0; setting parityTuningClear 0; hours 3 3
 check "while the plugin can still split a rebuild" "$(increments "change('parityTuningRecon', '1'); say($shown); apply()" | tail -3)" "Clear,Recon,Increment
 $same
 not saved"
