@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2026.12.28.2 (beta)
 
 - Improved: The text shown after an install or update says what the plugin does, where its settings are and who maintains it
 - Fixed: Installing over Parity Check Tuning removes the unused files it left behind

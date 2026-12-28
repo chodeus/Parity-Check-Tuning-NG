@@ -2,14 +2,14 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name "parity.check.tuning">
 <!ENTITY author "chodeus">
-<!ENTITY version "2026.12.28.1">
+<!ENTITY version "2026.12.28.2">
 <!ENTITY launch "Settings/Scheduler">
 <!ENTITY plugin "parity.check.tuning">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY github "chodeus/Parity-Check-Tuning-NG">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/beta/&plugin;.plg">
 <!ENTITY emhttp "/usr/local/emhttp/plugins/&plugin;">
-<!ENTITY md5 "07aefda0507cd4044eb93fb40e11b803">
+<!ENTITY md5 "46ce8c81e04233e0168d047493ffcf75">
 ]>
 <PLUGIN name="&name;" 
 	author="&author;" 
@@ -23,6 +23,10 @@
 <multiLanguage>true</multiLanguage>
 
 <CHANGES>
+
+###2026.12.28.2
+- Improved: The text shown after an install or update says what the plugin does, where its settings are and who maintains it
+- Fixed: Installing over Parity Check Tuning removes the unused files it left behind
 
 ###2026.12.28.1
 - Renamed to Parity Check Tuning NG. It installs over Parity Check Tuning and keeps your settings
