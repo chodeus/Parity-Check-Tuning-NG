@@ -54,7 +54,8 @@ check "and leaves only this version's package on the flash drive" "$(cd "$flash"
 check "and a check that the original paused for mover will resume" "$(waiting)" yes
 check "and the original's files that this plugin does not have are gone" "$(cd "$plugin" && find . -name 'Parity.check.*' | sort | tr '\n' ' ')" "./Parity.check.problems.page ./Parity.check.tuning.page "
 check "and the text says installed, not updated" "$(says 'Parity Check Tuning NG — Installed')" yes
-check "and names who maintains it, and the original's author" "$(says '2026-present  chodeus')$(says 'Dave Walker, itimpi')" yesyes
+check "and names chodeus as the maintainer, and credits the original's author" "$(grep -E 'chodeus$|Dave Walker' "$root/step.log")" "  Maintained by: chodeus
+  Credits: Dave Walker (itimpi), author of Parity Check Tuning"
 rm "$flash/$name.waiting"
 version=2026.12.27.2
 install
