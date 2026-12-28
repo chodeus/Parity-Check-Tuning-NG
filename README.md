@@ -19,3 +19,7 @@ The plugin also allows for such operations to be automatically paused (and later
 Starting with Unraid 6.9.0 it is also possible for array operations to be restarted after an array stop/start or a shutdown/reboot.  In addition a Parity Problems Assistant is introduced that allows for partial parity checks to be used to help with resolving parity check errors.
   
 The plugin includes extensive help built into the GUI.  The help for individual settings can be accessed by clicking on the text of the setting or the Help icon <?> at the top right of the unRaid GUI can be used to toggle it all on/off.
+
+## Licence
+
+GNU General Public License, version 2 only: see [LICENSE](LICENSE). The original plugin is copyright Dave Walker (itimpi).

@@ -4,6 +4,7 @@ Tag="gear"
 ---
 <?PHP
 /* Copyright 2019-2026, Dave Walker (itimpi).
+ * Changed since December 2026 by chodeus for Parity Check Tuning NG, see CHANGELOG.md.
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License version 2,
@@ -855,7 +856,6 @@ _(Parity Check Tuning NG logging)_:
 :end
 <?endif;?>
 
-<a style="float:right" href='https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&amp;hosted_button_id=U2FVNHSETTNRG' target="_blank"><img src="https://www.paypalobjects.com/en_US/i/btn/btn_donateCC_LG.gif" title="_(Donate to plugin author)_"></a>
 <span style="float:right"><?=$parityTuningVersion?></span>
 
 </form>

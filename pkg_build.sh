@@ -25,6 +25,7 @@ trap 'rm -rf -- "$stage" "$name.plg.new"' EXIT
 git ls-files -z source | xargs -0 tar -cf - | tar -xf - -C "$stage"
 # Unraid unpacks as root and keeps the archive's owners and modes, for the system folders on the path too
 plugin="$stage/source/usr/local/emhttp/plugins/$name"
+cp LICENSE "$plugin/"
 chmod -R u=rwX,go=rX "$stage/source"
 chmod 755 "$plugin"/event/* "$plugin/$name.php" "$plugin/$name.mdcmd" "$plugin/$name.hooks.sh" "$plugin/parity.check.history.php"
 case "$(tar --version)" in
