@@ -2,14 +2,14 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name "parity.check.tuning">
 <!ENTITY author "chodeus">
-<!ENTITY version "2026.12.28.4">
+<!ENTITY version "2026.12.28.5">
 <!ENTITY launch "Settings/Scheduler">
 <!ENTITY plugin "parity.check.tuning">
 <!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
 <!ENTITY github "chodeus/Parity-Check-Tuning-NG">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/beta/&plugin;.plg">
 <!ENTITY emhttp "/usr/local/emhttp/plugins/&plugin;">
-<!ENTITY md5 "b6eb3564bb5dff03835796ba3e78ceda">
+<!ENTITY md5 "4664c1418bb86a7789d3afd3bc85d2be">
 ]>
 <PLUGIN name="&name;" 
 	author="&author;" 
@@ -23,6 +23,10 @@
 <multiLanguage>true</multiLanguage>
 
 <CHANGES>
+
+###2026.12.28.5
+- Improved: The notifications for a pause and a resume at the set hours say how many errors have been found so far
+- Fixed: `parity.check check` starts the kind of check that Unraid's schedule starts, correcting or not. When that setting was missing from Unraid's file, it always started one that does not correct
 
 ###2026.12.28.4
 - Improved: The settings page says what to change when Unraid starts its scheduled check outside the hours of the plugin
