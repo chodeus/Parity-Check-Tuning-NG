@@ -29,7 +29,8 @@ file="//FILE[contains(@Name, '.txz')]"
 [ "$(manifest /PLUGIN/@pluginURL)" = "https://raw.githubusercontent.com/chodeus/Parity-Check-Tuning-NG/testing/$name.plg" ] || fail "updates come from $(manifest /PLUGIN/@pluginURL)"
 
 tar -xf "$tmp/repo/$pkg" -C "$tmp/stage" || fail "$pkg does not unpack"
-diff -r "$tmp/repo/source/usr" "$tmp/stage/usr" || fail "the package differs from the source"
+cmp "$tmp/repo/LICENSE" "$tmp/stage/usr/local/emhttp/plugins/$name/LICENSE" || fail "the package comes without its licence"
+diff -r -x LICENSE "$tmp/repo/source/usr" "$tmp/stage/usr" || fail "the package differs from the source"
 # Unraid gives these owners and modes to its own folders on the path, / included if it is listed
 listing=$(tar --numeric-owner -tvf "$tmp/repo/$pkg")
 grep -qE ' \./?$' <<<"$listing" && fail "the package lists the root folder"

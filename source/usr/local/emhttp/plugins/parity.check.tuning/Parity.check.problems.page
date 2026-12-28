@@ -5,6 +5,7 @@ Icon="gear"
 ---
 <?PHP
 /* Copyright 2022-2026, Dave Walker (itimpi).
+ * Changed since December 2026 by chodeus for Parity Check Tuning NG: https://github.com/chodeus/Parity-Check-Tuning-NG
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License version 2,
@@ -296,7 +297,7 @@ This can be much faster than having to run a full parity check or read check to 
 <input type="button" 
      id="DONE" 
      value="_(Done)_"
-     onclick="done()"><a style='float:right' href='https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&amp;hosted_button_id=U2FVNHSETTNRG' target='_blank'><img src="https://www.paypalobjects.com/en_US/i/btn/btn_donateCC_LG.gif" title="_(Donate to plugin author)_"></a>
+     onclick="done()">
 	 
 :parityProblems_check_plug:
 > When you click on **Check** then a partial check is initiated that
