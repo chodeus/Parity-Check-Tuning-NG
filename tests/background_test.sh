@@ -205,7 +205,10 @@ echo "date +%s >> \"$root/seconds\"" >> "$root/usr/local/emhttp/webGui/scripts/n
 # shellcheck disable=SC2016
 sed -i.b 's#min(0, \$free)#time_sleep_until($free)#' "$plugin/parity.check.tuning.php"  # this wait is the one under test
 plugin monitor  # sends one, so that both of the next two have to wait
+sent() { cat "$root/var/run/parity.check.tuning.notified"; }
+first=$(sent)
 mover_starts /bin/bash /usr/local/sbin/mover
 plugin pause & plugin monitor & wait
 check "a scheduled pause and a monitor pass at the same time both notify, in seconds of their own" "$(did | grep -c ' | ') $(seconds)" "3 3"
+check "with two seconds for each, as Unraid may take the time a second late" "$(($(sent) - first >= 4))" 1
 exit "$failed"

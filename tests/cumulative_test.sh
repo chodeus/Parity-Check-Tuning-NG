@@ -48,13 +48,13 @@ setting parityTuningScheduled 0
 plugin monitor
 check "nothing is said if the plugin was not to make increments" "$(did)" ""
 
-# Disks get hot and cool down again; the pause for it was so many hours ago
+# Disks get hot and cool down again; the pause for it was so many hours ago, or at the time given
 hot_and_cool() {
   setting parityTuningHeat 1; outside
   plugin monitor
   disk disk1 temp 50
   plugin monitor; did > /dev/null
-  php -r "touch('$flash/parity.check.tuning.progress', time() - $1 * 3600);"
+  php -r "touch('$flash/parity.check.tuning.progress', ${2:-time() - $1 * 3600});"
   disk disk1 temp 25
   plugin monitor; did | head -1
 }
@@ -65,6 +65,11 @@ cumulative 20
 check "but not when those ended meanwhile" "$(hot_and_cool 5)" ""
 cumulative 20
 check "unless Unraid had left it to run after them" "$(hot_and_cool 0)" "check resume"
+ended() { echo $(($(date +%s) / 3600 * 3600 - 3600)); }  # an hour ago, with the start of 'cumulative 20'
+cumulative 20
+check "nor when it got too hot in the minute they ended, in which Unraid pauses it too" "$(hot_and_cool '' $(($(ended) + 59)))" ""
+cumulative 20
+check "but one that got too hot in the minute after that did run on" "$(hot_and_cool '' $(($(ended) + 60)))" "check resume"
 cumulative 23
 unraid_parity mode 3 frequency 7; began 2
 check "with one increment a week, not on another day" "$(hot_and_cool 40)" ""

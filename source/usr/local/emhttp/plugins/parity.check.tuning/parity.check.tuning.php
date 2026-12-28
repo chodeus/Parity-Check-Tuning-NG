@@ -1862,8 +1862,8 @@ function isUnraidPeriod() {
 	$days = intdiv(time() - date('s') - $elapsed * 60 - $var['sbSynced'], 86400);	// counted as Unraid does
 	$weekly = $parity['mode'] != 2 && $parity['frequency'] == 7;	// a weekly schedule ignores the frequency
 	if ($elapsed < $length && (!$weekly || $days % 7 == 0)) return 1;
-	$sinceEnd = ($elapsed - $length + 1440) % 1440;
-	return time() - filemtime(PARITY_TUNING_PROGRESS_FILE) < $sinceEnd * 60 ? 1 : 0;
+	$ended = time() - date('s') - ($elapsed - $length + 1440) % 1440 * 60;
+	return filemtime(PARITY_TUNING_PROGRESS_FILE) >= $ended + 60 ? 1 : 0;	// Unraid pauses it in the minute its hours end
 }
 
 // Determine if the given operation type is set to be run in run in increments.
