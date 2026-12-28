@@ -316,7 +316,7 @@ switch (strtolower($command)) {
 
 		// Consistency checks
 		$trigger = operationTriggerType();
-		if (! file_exists(PARITY_TUNING_PROGRESS_FILE)) {
+		if (! is_readable(PARITY_TUNING_PROGRESS_FILE)) {
 			parityTuningLoggerTesting (_('appears there is a running array operation but no Progress file yet created'));
 			parityTuningLogger ($parityTuningDescription.' '._('detected'));
 			parityTuningProgressWrite ($trigger);
@@ -1180,7 +1180,8 @@ function parityTuningProgressWrite($msg, $filename=PARITY_TUNING_PROGRESS_FILE) 
 	                       'mdState','mdResync','mdResyncPos','mdResyncSize','mdResyncCorr','mdResyncAction' );
 
     // Not strictly needed to have header but a useful reminder of the fields saved
-    if (! file_exists($filename)) {
+    if (! is_readable($filename)) {
+		parityTuningDeleteFile($filename);	// One that cannot be read counts as none
 		copy (PARITY_TUNING_EMHTTP_DISKS_FILE, PARITY_TUNING_DISKS_FILE);
 		parityTuningLoggerTesting('Current disks information saved to ' . parityTuningMarkerTidy(PARITY_TUNING_DISKS_FILE));
         $line = 'type|date|time|';

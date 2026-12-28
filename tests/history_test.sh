@@ -418,8 +418,15 @@ plugin stopped; plugin starting
 did > /dev/null
 chmod a-r "$flash/parity.check.tuning.progress"
 plugin started > /dev/null
-chmod u+r "$flash/parity.check.tuning.progress"
-check "a check is continued even if the record of its progress cannot be read" "$(head -1 "$root/mdcmd.log")" "check NOCORRECT 1000000"
+check "a check is continued even if the record of its progress cannot be read" "$(did)" "check NOCORRECT 1000000
+Array operation restarted | $half"
+check "and the plugin is done with the restart" "$(find "$flash" -name '*.restart')" ""
+chmod a-r "$flash/parity.check.tuning.progress"
+setting parityTuningHeat 1
+disk disk1 temp 42; plugin monitor
+disk disk1 temp 30; plugin monitor
+check "it still pauses and resumes the check then" "$(did | grep -v ' | ')" "nocheck PAUSE
+check resume"
 
 array
 echo "$older" > "$root/boot/config/parity-checks.log"
