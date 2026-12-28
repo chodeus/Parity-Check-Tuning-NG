@@ -619,8 +619,8 @@ The 'post-install' script
 	old=$(cat /usr/local/emhttp/plugins/&plugin;/&plugin;.version 2>/dev/null)
 	if [ -n "$old" ] &amp;&amp; [[ $old &lt; 2026.12 ]] &amp;&amp; { [ -f "$state.mover" ] || [ -f "$state.backup" ]; }; then touch "$state.waiting"; fi
 	echo &version; > /usr/local/emhttp/plugins/&plugin;/&plugin;.version
-	# Left behind by the original plugin until the next reboot
-	rm -f &plugdir;/Parity.check.refresh.page
+	# Left behind by the original plugin until the next reboot. The second is not this plugin's parity.check.entries.php
+	rm -f &plugdir;/Parity.check.refresh.page &plugdir;/Parity.check.entries.php
 	# dump current config settings and set up initial cron schedules
     /usr/local/emhttp/plugins/&plugin;/&plugin;.php "config"
     # The packages of earlier versions, now that this one is in place

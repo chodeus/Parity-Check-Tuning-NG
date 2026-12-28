@@ -45,14 +45,14 @@ touch "$flash/$name-2026.04.24.txz" "$root/var/log/packages/$name-2026.04.24" "$
 mkdir "$plugin"
 echo 'parityTuningHotAction="kept"' > "$flash/$name.cfg"
 echo 2026.04.24 > "$plugin/$name.version"
-touch "$flash/$name.mover" "$plugin/Parity.check.refresh.page"
+touch "$flash/$name.mover" "$plugin/Parity.check.refresh.page" "$plugin/Parity.check.entries.php"
 install
 check "installing over the original succeeds" "$?" 0
 check "and puts the plugin's mdcmd in place" "$(mdcmd)" plugin
 check "and keeps the settings" "$(grep -c kept "$flash/$name.cfg")" 1
 check "and leaves only this version's package on the flash drive" "$(cd "$flash" && echo *.txz)" "$name-$version.txz"
 check "and a check that the original paused for mover will resume" "$(waiting)" yes
-check "and the original's page that this plugin does not have is gone" "$(ls "$plugin/Parity.check.refresh.page" 2>/dev/null)" ""
+check "and the original's files that this plugin does not have are gone" "$(cd "$plugin" && find . -name 'Parity.check.*' | sort | tr '\n' ' ')" "./Parity.check.problems.page ./Parity.check.tuning.page "
 check "and the text says installed, not updated" "$(says 'Parity Check Tuning NG — Installed')" yes
 check "and names who maintains it, and the original's author" "$(says '2026-present  chodeus')$(says 'Dave Walker, itimpi')" yesyes
 check "and asks for a hard refresh, as the browser may keep the old pages" "$(says HARD-REFRESH)" yes
