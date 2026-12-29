@@ -37,7 +37,7 @@ jobs:
     permissions:
       contents: read
       actions: write
-    uses: chodeus/chodeus-ops/.github/workflows/unraid-plugin-release.yml@913ced806eeb4d8fca11fce2214ad8d650b10ab9 # main
+    uses: chodeus/chodeus-ops/.github/workflows/unraid-plugin-release.yml@2d6b12ee51cf9f7e0dc45f551e127fae4eb60662 # main
     with:
       plg_file: parity.check.tuning.plg
       stable_branch: main
