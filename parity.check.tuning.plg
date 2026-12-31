@@ -18,7 +18,7 @@
 	pluginURL="&pluginURL;" 
 	min="6.9.2"
 	icon="wrench"
-	support="https://github.com/&github;">
+	support="https://github.com/&github;/issues/new/choose">
 
 <multiLanguage>true</multiLanguage>
 

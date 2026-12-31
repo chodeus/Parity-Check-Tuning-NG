@@ -1,0 +1,45 @@
+name: Bug Report
+description: Report a bug or unexpected behavior with Parity Check Tuning NG
+labels: ["bug"]
+body:
+  - type: input
+    id: unraid-version
+    attributes:
+      label: Unraid Version
+      placeholder: "e.g. 7.4.1"
+    validations:
+      required: true
+
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Parity Check Tuning NG Version
+      description: "Shown on Unraid's Plugins page."
+      placeholder: "e.g. 2026.12.31"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      placeholder: "What was running (parity check, rebuild or disk clear), what you expected, and what it did instead."
+    validations:
+      required: true
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: "Optional but very helpful: the lines with `Parity Check Tuning NG` or `Parity Problems Assistant` from Tools, System Log, around the time it happened. If it happens again, set the plugin's logging to Debug first for more detail. Remove anything you'd rather not share."
+      render: shell
+    validations:
+      required: false
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: "Optional: drag and drop or paste any relevant screenshots, such as the plugin's settings."
+    validations:
+      required: false
