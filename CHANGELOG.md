@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: a finished check is reported once, and the pages follow Unraid's plugin rules (#20)
+
 ## 2026.12.28.5 (beta)
 
 - Improved: The notifications for a pause and a resume at the set hours say how many errors have been found so far
