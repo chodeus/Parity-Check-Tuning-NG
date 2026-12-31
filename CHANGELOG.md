@@ -10,6 +10,26 @@
 - Fixed: The plugin looks at a scheduled check every 6 minutes from its start. Before, it could keep the slower interval it uses when nothing runs
 - Fixed: In some languages the notification about a finished check did not appear
 
+## 2026.12.31
+
+- New: Renamed to Parity Check Tuning NG. It installs over the original plugin and keeps your settings
+- Improved: You get one notification when a check finishes, with the time and average speed of the whole check
+- Improved: Pause and resume notifications give the reason, and count any errors found so far
+- Improved: The settings page refuses times that cannot work, and warns when they don't fit Unraid's schedule
+- Fixed: The shutdown options work for a disk that gets too hot, and only after an operation that finished
+- Fixed: Pausing for hot disks works with Fahrenheit, SSD limits and false temperature readings
+- Fixed: Programs with mover in their name no longer pause a check, and one you paused by hand stays paused
+- Fixed: Increments keep to your hours on a weekly schedule, after an unclean shutdown and with two parity disks
+- Fixed: A check continues where it was when the array takes minutes to stop or start
+- Fixed: The parity history has the right times, speeds and results, and keeps its older lines
+- Fixed: Notifications arrive in every language, and also if Unraid's notification settings were never saved
+- Fixed: With "Cumulative parity check" on in Unraid, the plugin leaves the pausing of checks to Unraid
+- Fixed: `parity.check check` starts the same kind of check as your schedule, correcting or not
+- Fixed: The Parity Problems Assistant checks the range you choose, and a scheduled resume no longer breaks it
+- Fixed: Opening the plugin's pages no longer writes to the flash drive
+- Fixed: Uninstalling restores Unraid's own files without a reboot, and a failed download keeps the installed version
+- Fixed: The Defaults button on the settings page works, and the page can be translated
+
 ## 2026.12.28.5 (beta)
 
 - Improved: The notifications for a pause and a resume at the set hours say how many errors have been found so far
