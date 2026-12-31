@@ -1260,6 +1260,7 @@ function parityTuningProgressAnalyze() {
     spacerDebugLine(true, 'PROGRESS_ANALYZE');
     parityTuningLoggerTesting('Previous array operation finished - analyzing progress information to create history record');
 
+	$shutdown = file_exists(PARITY_TUNING_SHUTDOWN_FILE);	// before the save: after it another run of this plugin may tidy it up
 	// The following should always work unless race condition happens.
 	if (! parityTuningProgressSave()) {
 		parityTuningLoggerDebug('Abandon analyze');
@@ -1412,7 +1413,7 @@ END_PROGRESS_FOR_LOOP:
 		parityTuningLogger($msg);
 		parityTuningLogger($desc);
 		suppressMonitorNotification();		// first, as the plugin's own can take some seconds to send
-		sendNotification($msg, $desc, (($exitCode == 0 && $corrected == 0) ? _('normal') : _('alert')));
+		sendNotification($msg, $desc, (($exitCode == 0 && $corrected == 0) ? 'normal' : 'alert'));
 		
 		// Now we want to patch the entry in the standard parity history file
 		$lines = historyLines();
@@ -1446,7 +1447,7 @@ END_PROGRESS_FOR_LOOP:
 	updateCronEntries();
 exit_analyze:
 	// Not after one that was cancelled, stopped or cut off
-	if (isset($exitCode) && $exitCode == 0) parityTuningShutdown(_('Array operation completed'));
+	if ($shutdown && isset($exitCode) && $exitCode == 0) parityTuningShutdown(_('Array operation completed'));
 	spacerDebugLine(false, 'PROGRESS_ANALYZE');
 }
 
@@ -2060,13 +2061,15 @@ function endIsNear() {
 // So see the end before Unraid does, and send the plugin's own instead
 
 function waitForEnd() {
-	global $var, $parityTuningStarted, $parityTuningActive;
+	global $var, $parityTuningStarted, $parityTuningActive, $parityTuningCfg, $dynamixCfg;
 	for ($wait = secondsToNextMonitor(); $wait > 0; $wait--) {
 		sleep(1);
 		$now = @parse_ini_file(PARITY_TUNING_EMHTTP_VAR_FILE);
 		if (($now['mdResync'] ?? 1) == 0) break;
 	}
 	loadVars();
+	$parityTuningCfg = parse_plugin_cfg(PARITY_TUNING_PLUGIN);	// Apply may have been clicked meanwhile
+	$dynamixCfg = parse_plugin_cfg('dynamix', true);
 	// A pause, a cancel, a stop of the array and a restart are handled elsewhere
 	if (!$parityTuningStarted || $parityTuningActive || $var['sbSyncExit'] != 0 || file_exists(PARITY_TUNING_RESTART_FILE)) return;
 	parityTuningProgressAnalyze();
@@ -2215,13 +2218,11 @@ function waitForOperation($active) {
 function parityTuningShutdown($msg) {
 //		 ~~~~~~~~~~~~~~~~~~~~
 	global $parityTuningCfg;
-	if (file_exists(PARITY_TUNING_SHUTDOWN_FILE)) {
-		parityTuningInactiveCleanup();
-		if ($parityTuningCfg['parityTuningShutdown']) {
-			powerOff (_('Array shutdown'), $msg);
-		} else {
-			sendNotification (_('Shutdown aborted'), $msg, 'alert');
-		}
+	parityTuningInactiveCleanup();
+	if ($parityTuningCfg['parityTuningShutdown']) {
+		powerOff (_('Array shutdown'), $msg);
+	} else {
+		sendNotification (_('Shutdown aborted'), $msg, 'alert');
 	}
 }
 

@@ -39,6 +39,33 @@ check "and the times that Unraid kept for it are gone, or it takes them for the 
 plugin monitor
 check "the next monitor does not report it again" "$(messages)" ""
 
+running 999000 1000
+setting parityTuningShutdown 1
+date > "$flash/parity.check.tuning.shutdown"
+seconds "idle; printf 'parityTuningShutdown=\"0\"\nparityTuningPauseHour=\"4\"\n' >> $flash/parity.check.tuning.cfg"
+plugin waitforend
+check "settings saved while it waits count: no shutdown" "$(did | cut -d'|' -f1 | sed 's/ *$//')" "$finished
+Shutdown aborted"
+check "and the new hour to pause" "$(sed -n 's/^\([^/]*\) .*"pause".*/\1/p' "$flash/parity.check.tuning.cron")" "30 4 * * *"
+
+running 999000 1000
+setting parityTuningShutdown 1
+date > "$flash/parity.check.tuning.shutdown"
+idle
+# Sending takes so long that the next monitor runs meanwhile
+echo "[ -e '$root/again' ] || { touch '$root/again'; '$plugin/parity.check.tuning.php' monitor; }" >> "$root/usr/local/emhttp/webGui/scripts/notify"
+plugin waitforend
+check "a shutdown that was asked for comes, also if the next monitor tidies up meanwhile" "$(did)" "shutdown -h -P now
+$finished | Elapsed Time 2 hr, 30 min, Runtime 2 hr, 30 min, Increments 1, Average Speed 113.8 KB/s
+Array shutdown | Array operation completed"
+
+running 999000 1000
+sed -i.b "s/return str_replace(/if (\$text == 'normal') return 'normaal'; return str_replace(/" "$root/usr/local/emhttp/webGui/include/Translations.php"
+sed -i.b "2s#^#echo \"\$*\" > '$root/sent'\n#" "$root/usr/local/emhttp/webGui/scripts/notify"
+idle
+PATH="$root/bin:$PATH" php -d disable_functions=_ -d short_open_tag=1 -d date.timezone=UTC "$plugin/parity.check.tuning.php" waitforend
+check "in another language Unraid still gets the level by the name it knows" "$(grep -o -- '-i [a-z]*' "$root/sent")" "-i normal"
+
 running 500000 1
 seconds 'idle'
 plugin monitor

@@ -164,7 +164,6 @@ Drives cooled down=
 errors=
 finished=
 Increments=
-normal=
 Pause=
 Paused=
 Resume=
