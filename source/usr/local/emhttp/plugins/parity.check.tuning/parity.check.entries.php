@@ -23,7 +23,7 @@
 require_once '/usr/local/emhttp/plugins/parity.check.tuning/parity.check.tuning.helpers.php';
 ?>
 <!DOCTYPE html>
-<html <?=@$dynamixCfg['display']['rtl']?>lang="<?=strtok($locale,'_')?:'en'?>">
+<html <?=empty($dynamixCfg['display']['rtl']) ? '' : 'dir="rtl" '?>lang="<?=parityTuningHtml(strtok($locale,'_')?:'en')?>">
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">

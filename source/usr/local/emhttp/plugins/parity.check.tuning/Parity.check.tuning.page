@@ -152,9 +152,7 @@ $(document).ready(function(){
 });
 
 function checkCustom(fld) {
-    var res = fld.value.split(" ");
-
-    if ((res.length != 5) || (res[0] == "") ||(res[4] == "")) {
+    if (!/<?=PARITY_TUNING_CRON_TIME?>/.test(fld.value)) {
         swal({title: "<?=_('Error in custom entry')?>",
               text: "<?=_('A crontab entry should have 5 space-separated values defining the minutes, hour, day of the month, month, day of the week')?>.  <?=_('Click on the crontab link to get more details on valid formats')?>.",
               type:"error"});
@@ -502,7 +500,7 @@ _(Increment resume time)_:
 : <span><input type="text"
          size="1" class="narrow"
          name="parityTuningResumeCustom"
-         value="<?=$parityTuningCfg['parityTuningResumeCustom']?>"
+         value="<?=parityTuningHtml($parityTuningCfg['parityTuningResumeCustom'])?>"
          onblur="checkCustom(this)"><span>&nbsp; <?=sprintf(_('entry in %s format'),'<a href="https://en.wikipedia.org/wiki/Cron#Overview" target="_blank">crontab</a>')?></span>
 </div> <!-- parityTuningCustomResume -->   
 
@@ -545,7 +543,7 @@ _(Increment pause time)_:
 : <span><input type="text"
           size="1" class="narrow"
           name="parityTuningPauseCustom"
-          value="<?=$parityTuningCfg['parityTuningPauseCustom']?>"
+          value="<?=parityTuningHtml($parityTuningCfg['parityTuningPauseCustom'])?>"
           onblur="checkCustom(this)"><span>&nbsp; <?=sprintf(_('entry in %s format'),'<a href="https://en.wikipedia.org/wiki/Cron#Overview" target="_blank">crontab</a>')?></span> 
 </div> <!-- parityTuningCustomPause -->
 
@@ -716,7 +714,7 @@ _(Pause an array operation at)_:
          size="1" class="narrow"
          type="text"        
 		 onchange="presetParityTuning(this.form); checkHeatVeryLarge(this.form.parityTuningHeatHigh.value),checkHeatLow(this.form)"
-         value="<?=$parityTuningCfg['parityTuningHeatHigh']?>">&deg;<?= $parityTuningTempUnit ?> _(below warning disk temperature threshold)_</span>
+         value="<?=parityTuningHtml($parityTuningCfg['parityTuningHeatHigh'])?>">&deg;<?=parityTuningHtml($parityTuningTempUnit)?> _(below warning disk temperature threshold)_</span>
 		 
 :parity_tune_warn_plug:
 > This value indicates how close to the value set for the Warning Disk Temperature Threshold the temperature of a disk is allowed to reach before a **pause** of a running array operation is triggered. If an explicit threshold has been defined for an individual drive then this is the value used. If not the global setting will be used.
@@ -732,7 +730,7 @@ _(Resume an array operation at)_:
          size="1" class="narrow"
          type="text"	
 		 onchange="presetParityTuning(this.form); checkHeatVeryLarge(this.form.parityTuningHeatLow.value),checkHeatLow(this.form)"
-         value="<?=$parityTuningCfg['parityTuningHeatLow']?>">&deg;<?= $parityTuningTempUnit ?> _(below warning disk temperature threshold)_</span>
+         value="<?=parityTuningHtml($parityTuningCfg['parityTuningHeatLow'])?>">&deg;<?=parityTuningHtml($parityTuningTempUnit)?> _(below warning disk temperature threshold)_</span>
 
 :parity_tune_low_plug:
 > This value indicates how far below its Warning temperature threshold a drive must get before a **resume** of an array operation is considered. If using increments has been set for the type of operation being performed then the time must be within the increments window or the resume will be deferred until that window is reached.
@@ -786,7 +784,7 @@ _(Shutdown server at)_:
 : <span><input name="parityTuningHeatCritical" 
            size="1" class="narrow"
            type="text"
-           value="<?=$parityTuningCfg['parityTuningHeatCritical']?>">&deg;<?= $parityTuningTempUnit ?> _(below critical disk temperature threshold)_</span>
+           value="<?=parityTuningHtml($parityTuningCfg['parityTuningHeatCritical'])?>">&deg;<?=parityTuningHtml($parityTuningTempUnit)?> _(below critical disk temperature threshold)_</span>
 		   
 :parity_tune_critical_plug:
 > This value indicates how close to the value set for the Critical Disk Temperature Threshold the temperature of a disk is allowed to reach before a shutdown of the server is triggered.
@@ -889,7 +887,7 @@ _(Parity Check Tuning NG logging)_:
 :end
 <?endif;?>
 
-<span style="float:right"><?=$parityTuningVersion?></span>
+<span style="float:right"><?=parityTuningHtml($parityTuningVersion)?></span>
 
 </form>
 <?endif?>
