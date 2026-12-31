@@ -101,7 +101,7 @@ for start in resume started; do
   if [ $start = started ]; then inside; setting parityTuningRestart 1; plugin stopping; canceled 1796639400; for event in stopped starting array_started; do plugin $event; done; did > /dev/null; speed 100000; fi
   plugin $start
   settle; sleep 1
-  check "a last part that begins with '$start' is waited for as well" "$(waited) $(messages | tail -1)" "3 $finished"
+  check "a last part that begins with '$start' is waited for as well" "$(waited) $(messages | grep finished)" "3 $finished"
 done
 
 running 999000 1000
@@ -126,11 +126,12 @@ check "without a speed the message is still Unraid's until the next monitor" "$(
 plugin monitor
 check "which then sends the plugin's" "$(messages) $(monitor_ini)" "$finished "
 
-running 999000 1000
-# shellcheck disable=SC2016
-seconds 'var 0 999000 1796639400; sed -i.b s/^sbSyncExit=.*/sbSyncExit=\"-4\"/ "$root/var/local/emhttp/var.ini"'
-plugin waitforend
-check "a pause while it waits is not the end" "$(waited) $(messages) $(monitor_ini | grep -c parity) $(markers progress) $(markers scheduled)" "3  1 1 1"
+for code in 0 -4; do  # what Unraid gives as the result of the run that was paused
+  running 999000 1000
+  seconds "var 0 999000 1796639400; sed -i.b 's/^sbSyncExit=.*/sbSyncExit=\"$code\"/' '$root/var/local/emhttp/var.ini'"
+  plugin waitforend
+  check "a pause while it waits is not the end (result $code)" "$(waited) $(messages) $(monitor_ini | grep -c parity) $(markers progress) $(markers scheduled)" "3  1 1 1"
+done
 
 running 999000 1000
 seconds 'canceled 1796639400'

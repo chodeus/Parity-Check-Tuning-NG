@@ -42,7 +42,12 @@ setting parityTuningFrequency 1
 setting parityTuningResumeCustom '30 21 * * mon-fri'
 setting parityTuningPauseCustom '*/15 7-9 1,15 Jan *'
 plugin config
-check "custom times go to cron" "$(grep -c '"resume"\|"pause"' "$flash/parity.check.tuning.cron") $(grep -c '^30 21 \* \* mon-fri /' "$flash/parity.check.tuning.cron") $(did)" "2 1 "
+times() { sed -n "s#^\(.*\) $plugin/.* \"\(resume\|pause\)\".*#\2 \1#p" "$flash/parity.check.tuning.cron"; }
+check "custom times go to cron, each with its own action" "$(times) $(did)" "resume 30 21 * * mon-fri
+pause */15 7-9 1,15 Jan * "
+setting parityTuningResumeCustom $' 30  21 *\t* mon-fri '
+plugin config
+check "also with more spaces or a tab, which cron takes" "$(times | head -1)$(did)" $'resume  30  21 *\t* mon-fri '
 for wrong in "0 7 * * *
 * * * * * reboot #" "0 7 * * * reboot #" "0 7 * *" "" "0 7 * * ;"; do
   setting parityTuningPauseCustom "$wrong"

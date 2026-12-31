@@ -49,7 +49,7 @@ define('PARITY_TUNING_SCHEDULED_FILE', PARITY_TUNING_FILE_PREFIX . 'scheduled');
 define('PARITY_TUNING_MANUAL_FILE',    PARITY_TUNING_FILE_PREFIX . 'manual');   // Created when we detect an array operation started manually
 define('PARITY_TUNING_AUTOMATIC_FILE', PARITY_TUNING_FILE_PREFIX . 'automatic');// Created when we detect an array operation started automatically after unclean shutdown
 define('PARITY_TUNING_DATE_FORMAT', 'Y M d H:i:s');
-define('PARITY_TUNING_CRON_TIME', '^[\w*,\/-]+( [\w*,\/-]+){4}$');	// Pattern for the five fields of a cron entry, also used in JavaScript
+define('PARITY_TUNING_CRON_TIME', '^[ \t]*[\w*,\/-]+([ \t]+[\w*,\/-]+){4}[ \t]*$');	// Pattern for the five fields of a cron entry, also used in JavaScript
 // Logging modes supported
 define('PARITY_TUNING_LOGGING_BASIC' , '0');
 define('PARITY_TUNING_LOGGING_DEBUG' , '1');
