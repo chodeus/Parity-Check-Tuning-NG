@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main, beta]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Lint + tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libxml2-utils shellcheck php-cli php-cgi
+
+      - name: Plugin manifest
+        run: xmllint --noout parity.check.tuning.plg
+
+      - name: Checkout release scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          repository: chodeus/chodeus-ops
+          ref: 913ced806eeb4d8fca11fce2214ad8d650b10ab9 # main
+          path: .ops
+          sparse-checkout: scripts
+
+      - name: Changelog and manifest agree
+        env:
+          BRANCH: ${{ github.base_ref || github.ref_name }}
+        run: |
+          # main has no published package until its first stable: verify it there too after that
+          channel=stable verify=()
+          # A pull request onto another one's branch is headed for beta too
+          [ "$BRANCH" = main ] || { channel=beta; BRANCH=beta; verify=(--verify-asset); }
+          python3 .ops/scripts/plg_release.py check --changelog CHANGELOG.md --plg parity.check.tuning.plg --channel "$channel" --branch "$BRANCH" "${verify[@]}"
+
+      - name: Shell lint
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck -x
+
+      - name: PHP lint
+        run: |
+          failed=0
+          while IFS= read -r -d '' f; do php -d short_open_tag=1 -l "$f" || failed=1; done < <(git ls-files -z '*.php')
+          exit "$failed"
+
+      # Every test file runs, so one failure does not hide the next
+      - name: Tests
+        run: |
+          failed=0
+          for t in tests/*_test.sh; do bash "$t" || { echo "::error::$t failed"; failed=1; }; done
+          exit "$failed"
+
+  notify-failure:
+    needs: test
+    if: failure() && github.event_name != 'pull_request'
+    permissions: {}
+    uses: chodeus/chodeus-ops/.github/workflows/notify-discord.yml@913ced806eeb4d8fca11fce2214ad8d650b10ab9 # main
+    with:
+      event_type: build
+      status: failure
+      title: "❌ CI failed: ${{ github.ref_name }}"
+      description: Validation failed; see the run.
+      commit_sha: ${{ github.sha }}
+    secrets:
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}

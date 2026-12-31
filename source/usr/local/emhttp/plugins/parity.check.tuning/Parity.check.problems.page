@@ -5,6 +5,7 @@ Icon="gear"
 ---
 <?PHP
 /* Copyright 2022-2026, Dave Walker (itimpi).
+ * Changed since December 2026 by chodeus for Parity Check Tuning NG: https://github.com/chodeus/Parity-Check-Tuning-NG
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License version 2,
@@ -22,7 +23,7 @@ Icon="gear"
 <!--
 ##########################
 Parity.check.problems.page
-##################33######
+##########################
 -->
 <?
 require_once "/usr/local/emhttp/plugins/parity.check.tuning/parity.check.tuning.helpers.php";
@@ -35,10 +36,8 @@ else:
 ?>
 <? 
 loadVars(0);
-if ($parityTuningNoParity)     echo "<p class='notice'>" . _('No Parity disk present') . ".</p>";
-if ($parityTuningActive)   echo "<p class='notice'>" . $parityTuningDescription . ' ' .  _('running') . "</p>"; 
-loadVars(0);
-if ($var['mdState'] != 'STARTED') echo "<p class='notice'>" . _('Array must be started to use this assistant') . "</p>";
+$obstacle = parityTuningPartialObstacle();
+if ($obstacle) echo "<p class='notice'>" . parityTuningHtml($obstacle) . "</p>";
 
 ?>
 
@@ -55,17 +54,17 @@ $(function() {
 
 $(document).ready(function(){
   var oForm = document.getElementById('parityProblemPage');
-  var active = <?=$parityTuningActive?"true":"false"?>;
-  var isDisabled = active || noParity;
+  var isDisabled = <?=$obstacle ? 'true' : 'false'?>;
   oForm.parityProblemType.disabled         = isDisabled;
   oForm.parityProblemStartSector.disabled  = isDisabled;  
   oForm.parityProblemStartPercent.disabled = isDisabled;  
   oForm.parityProblemEndSector.disabled    = isDisabled;  
   oForm.parityProblemEndPercent.disabled   = isDisabled;  
   oForm.parityProblemCorrect.disabled      = isDisabled;
+  document.getElementById('Apply').disabled = isDisabled;
   setProblemType(oForm);
   // TODO: Investigate whether there is a more elegant/efficient solution than forcing page refreshes?
-  if (active) setTimeout(refreshPage, 1000 * 30);
+  if (isDisabled && !noParity) setTimeout(refreshPage, 1000 * 30);
 });
 
 function refreshPage() {
@@ -84,67 +83,74 @@ function setProblemType(form) {
         document.getElementById('parityProblemSectorStart').style.display  = "none";
         document.getElementById('parityProblemSectorEnd').style.display    = "none";
     }
-	checkStartEnd(form);
 }
-function changeProblemType(form) { 
-	setProblemType(form);
-	form.parityProblemCheck.disabled = true;
+
+// The check runs from sector to sector, and the size of the disk can have changed since they were saved
+
+function percentToSectors(form) {
+    var sectors = function(percent) { return parseFloat(percent) / 100 * totalSectors; };
+    updateIfChanged(form.parityProblemStartSector, Math.floor(sectors(form.parityProblemStartPercent.value)));
+    updateIfChanged(form.parityProblemEndSector, Math.ceil(sectors(form.parityProblemEndPercent.value)));
 }
 
 function checkStartEnd(form) {
-    var returnValue = true;
-    var firstSector = parseInt(form.parityProblemStartSector.value);
-    var lastSector  = parseInt(form.parityProblemEndSector.value);
+    if (form.parityProblemType.value == "percent") percentToSectors(form);
+    var points = [form.parityProblemStartSector, form.parityProblemEndSector];
+    points.forEach(function(point) { updateIfChanged(point, point.value.trim()); });
+    var firstSector = parseInt(points[0].value);
+    var lastSector  = parseInt(points[1].value);
+    if (!points.every(function(point) { return /^\d+$/.test(point.value); })) {
+        swal({title: "_(Start or end point not valid)_",
+              text: "_(Both points must be numbers without separators or signs)_.",
+          type:"error"});
+        return false;
+    }
     if (lastSector < firstSector) {
         swal({title: "_(End point too small)_",
-              text: "_(The end point must be larger than the start)_.",
-          icon:"Error"});
-       returnValue = false;
+              text: "_(The end point must not be before the start)_.",
+          type:"error"});
+        return false;
     }
     if (lastSector > totalSectors) {
         swal({title: "_(End point too large)_",
               text: "_(The end point has been set to more than the size of the disk)_.",
-          icon:"Error"});
-        returnValue = false;
+          type:"error"});
+        return false;
     }
-	// Check button only available if Apply not enabled (i.e. values saved)
-	// TODO:  Does not seem to work as expected - need to work out why
-	// form.parityProblemCheck.disabled = (!(document.getElementById('Apply').disabled));
-    return returnValue;
-
+    return true;
 }
 
+// A percentage has one decimal: the start is rounded down and the end up, so that what was asked for is checked.
+// The margin is for tenths that are not exact in binary
+
+function startPercent(v) { return (Math.floor(v * 10 + 1e-9) / 10).toFixed(1); }
+
+function endPercent(v) { return (Math.ceil(v * 10 - 1e-9) / 10).toFixed(1); }
+
 function changeProblemStartSector(form) {
-    var v = form.parityProblemStartSector.value / totalSectors * 100;
-    updateIfChanged(form.parityProblemStartPercent, v.toFixed(1));
+    updateIfChanged(form.parityProblemStartPercent, startPercent(form.parityProblemStartSector.value / totalSectors * 100));
     checkStartEnd(form);
 
 }
 
 function updateIfChanged(fld, newVal) {
+    if (String(newVal) == "NaN") newVal = "";
     if (fld.value != newVal) fld.value = newVal;
 }
 
 function changeProblemStartPercent(form) {
-    var v1 = ((parseFloat(form.parityProblemStartPercent.value)) + 0.049).toFixed(1);
-    updateIfChanged (form.parityProblemStartPercent, v1);
-    var v2 = Math.floor(parseFloat(v1)/100 * totalSectors);
-    updateIfChanged (form.parityProblemStartSector, v2);
+    updateIfChanged (form.parityProblemStartPercent, startPercent(parseFloat(form.parityProblemStartPercent.value)));
     checkStartEnd(form);
 }
 
 
 function changeProblemEndSector(form) {
-    var v = form.parityProblemEndSector.value / totalSectors * 100;
-    updateIfChanged (form.parityProblemEndPercent, v.toFixed(1));
+    updateIfChanged (form.parityProblemEndPercent, endPercent(form.parityProblemEndSector.value / totalSectors * 100));
     checkStartEnd(form);
 }
 
 function changeProblemEndPercent(form) {
-    var v1 = ((parseFloat(form.parityProblemEndPercent.value)) + 0.049).toFixed(1); 
-    updateIfChanged (form.parityProblemEndPercent, v1);
-    var v2 = Math.ceil(v1/100 * totalSectors);
-    updateIfChanged (form.parityProblemEndSector, v2);
+    updateIfChanged (form.parityProblemEndPercent, endPercent(parseFloat(form.parityProblemEndPercent.value)));
     checkStartEnd(form);
 }
 
@@ -177,11 +183,10 @@ function positionPopup() {
        value="<?=PARITY_TUNING_PHP_FILE?>">
 <input type="hidden"
        name="#arg[1]"
-       value="partial"><span style="float:right"><?=$parityTuningVersion?></span>
+       value="partial"><span style="float:right"><?=parityTuningHtml($parityTuningVersion)?></span>
 :parityProblems_intro_plug:
-The **Parity Problems Assistant** is part of the **Parity Check Tuning** plugin.<p/>
-The current status is **EXPERIMENTAL** and it is always possible that this assistant may be removed in the future).  
-**(feedback is welcomed on the basic concept and ideas for improvement)**.<p/>
+The **Parity Problems Assistant** is part of the **Parity Check Tuning NG** plugin.<p/>
+The current status is **EXPERIMENTAL** and it is always possible that this assistant may be removed in the future.<p/>
 The idea is that this assistant can be used after a parity check or read check has reported problems and logged the details of any problem sectors to the syslog.  
 In many cases such errors can be due to external factors such as cabling or the power supply rather than the actual disks.<p/>
 It is also not uncommon, particularly on **Ryzen/ThreadRipper** based systems, to get random parity errors if the RAM is overclocked
@@ -194,9 +199,9 @@ This can be much faster than having to run a full parity check or read check to 
 
 <?=_('Method used to specify start and stop points')?>:
 : <select name="parityProblemType" 
-	size='1' class='auto' onchange="changeProblemType(this.form)">
-    <?=mk_option($parityTuningCfg['parityProblemCorrect'], "sector", _('Sector Numbers')) . "\n"?>
-    <?=mk_option($parityTuningCfg['parityProblemCorrect'], "percent", _('Percentage')) . "\n"?>
+	size='1' class='auto' onchange="setProblemType(this.form)">
+    <?=mk_option($parityTuningCfg['parityProblemType'], "sector", _('Sector Numbers')) . "\n"?>
+    <?=mk_option($parityTuningCfg['parityProblemType'], "percent", _('Percentage')) . "\n"?>
   </select>
 
 :parityProblems_type_plug:
@@ -213,15 +218,14 @@ This can be much faster than having to run a full parity check or read check to 
 <input type="text"
          size='1' class='narrow'
          name="parityProblemStartSector"
-         value="<?=$parityTuningCfg['parityProblemStartSector']?>"
+         value="<?=parityTuningHtml($parityTuningCfg['parityProblemStartSector'])?>"
          onchange="changeProblemStartSector(this.form)"> <?=_('sector')?>
-         </select>
 </span>
 <span id="parityProblemPercentStart">
 <input type="text"
          size='1' class='narrow'
          name="parityProblemStartPercent"
-         value="<?=$parityTuningCfg['parityProblemStartPercent']?>"
+         value="<?=parityTuningHtml($parityTuningCfg['parityProblemStartPercent'])?>"
          onchange="changeProblemStartPercent(this.form)"> <?=_('percent')?>
 </span>
 
@@ -238,19 +242,19 @@ This can be much faster than having to run a full parity check or read check to 
 <input type="text"
          size='1' class='narrow'
          name="parityProblemEndSector"
-         value="<?=$parityTuningCfg['parityProblemEndSector']?>"
+         value="<?=parityTuningHtml($parityTuningCfg['parityProblemEndSector'])?>"
          onchange="changeProblemEndSector(this.form)"> <?=_('sector')?>
 </span>
 <span id="parityProblemPercentEnd">
 <input type="text"
          size='1' class='narrow'
          name="parityProblemEndPercent"
-         value="<?=$parityTuningCfg['parityProblemEndPercent']?>"
+         value="<?=parityTuningHtml($parityTuningCfg['parityProblemEndPercent'])?>"
          onchange="changeProblemEndPercent(this.form)"> <?=_('percent')?>
 </span>
 
 :parityProblems_end_plug:
-> Select where you want the check to be ended. You can specify the start point as either a sector number or as a percentage of the size of the largest parity disk.
+> Select where you want the check to be ended. You can specify the end point as either a sector number or as a percentage of the size of the largest parity disk.
 >
 > In practice for technical reasons the check may end later than the point you specify as a check is only made once a minute to see if the end point has been reached.
 :end
@@ -264,7 +268,7 @@ This can be much faster than having to run a full parity check or read check to 
 
 :parityProblems_correct_plug:
 > Specify whether you want to attempt to update parity to correct any error found,
-> or just do a read test to see if any parity errors are reported.
+> or just check to see if any parity errors are reported.
 :end
 
 
@@ -278,9 +282,9 @@ This can be much faster than having to run a full parity check or read check to 
 
 
 :parityProblems_sectors_plug:
-> When you click on the option to **Show Sector Numbers** then the a dialog will be shown
-> that extracts entries from the syslog that have shown any sectors for which any parity
-> sector is displayed and whether the it was being corrected or is a parity error.
+> When you click on the option to **Show Sector Numbers** then a dialog will be shown
+> that lists the parity check entries in the syslog. They include any sector with a parity error,
+> and whether it was corrected.
 :end
 
 &nbsp; <!--  This is to have a dummy field so buttons are correctly aligned -->
@@ -289,16 +293,16 @@ This can be much faster than having to run a full parity check or read check to 
      name="#apply" 
      value="_(Check)_" 
      id='Apply'
-	 onclick="checkStartEnd(this.form)">
+	 onclick="return checkStartEnd(this.form)">
 <input type="button" 
      id="DONE" 
      value="_(Done)_"
-     onclick="done()"><a style='float:right' href='https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&amp;hosted_button_id=U2FVNHSETTNRG' target='_blank'><img src="https://www.paypalobjects.com/en_US/i/btn/btn_donateCC_LG.gif" title="_(Donate to plugin author)_"></a>
+     onclick="done()">
 	 
 :parityProblems_check_plug:
 > When you click on **Check** then a partial check is initiated that
 > will cover at least the start and end points that you have specified. It will be a correcting check 
-> if the option to **Write Corrections** is set to **Yes**, and a read-check otherwise.
+> if the option to **Write Corrections** is set to **Yes**, and a non-correcting one otherwise.
 > Note that this check will run for a minimum of 1 minute even if you specify a very small number of sectors to be checked.
 :end
 

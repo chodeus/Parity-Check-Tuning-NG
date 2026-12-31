@@ -3,6 +3,7 @@
  * Helper routines used by the parity.check.tuning plugin
  *
  * Copyright 2019-2026, Dave Walker (itimpi).
+ * Changed since December 2026 by chodeus for Parity Check Tuning NG: https://github.com/chodeus/Parity-Check-Tuning-NG
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License version 2,
@@ -37,6 +38,7 @@ define('PARITY_TUNING_FILE_PREFIX', PARITY_TUNING_BOOT_DIR . '/' . PARITY_TUNING
 define('PARITY_TUNING_CFG_FILE',    PARITY_TUNING_FILE_PREFIX . 'cfg');
 define('PARITY_TUNING_LOG_FILE',    PARITY_TUNING_FILE_PREFIX . 'log');
 define('PARITY_TUNING_PARTIAL_FILE',PARITY_TUNING_FILE_PREFIX . 'partial');  // Create when partial check in progress (contains end sector value)
+define('PARITY_TUNING_NOTIFIED_FILE', '/var/run/' . PARITY_TUNING_PLUGIN . '.notified');	// When the last notification was sent
 define('EMHTTP_VAR_DIR' ,           '/var/local/emhttp/');
 define('PARITY_TUNING_EMHTTP_VAR_FILE',  EMHTTP_VAR_DIR . 'var.ini');
 define('PARITY_TUNING_EMHTTP_DISKS_FILE',EMHTTP_VAR_DIR . 'disks.ini');
@@ -47,6 +49,7 @@ define('PARITY_TUNING_SCHEDULED_FILE', PARITY_TUNING_FILE_PREFIX . 'scheduled');
 define('PARITY_TUNING_MANUAL_FILE',    PARITY_TUNING_FILE_PREFIX . 'manual');   // Created when we detect an array operation started manually
 define('PARITY_TUNING_AUTOMATIC_FILE', PARITY_TUNING_FILE_PREFIX . 'automatic');// Created when we detect an array operation started automatically after unclean shutdown
 define('PARITY_TUNING_DATE_FORMAT', 'Y M d H:i:s');
+define('PARITY_TUNING_CRON_TIME', cronTimePattern());
 // Logging modes supported
 define('PARITY_TUNING_LOGGING_BASIC' , '0');
 define('PARITY_TUNING_LOGGING_DEBUG' , '1');
@@ -66,7 +69,7 @@ if ($parityTuningCfg['parityTuningLogging'] > 1) {
 	error_reporting(E_ERROR | E_WARNING | E_PARSE | E_NOTICE);
 }
 
-$dynamixCfg = @parse_ini_file('/boot/config/plugins/dynamix/dynamix.cfg', true);
+$dynamixCfg = parse_plugin_cfg('dynamix', true);
 $parityTuningTempUnit      = @$dynamixCfg['display']['unit'] ?? 'C'; // Use Celsius if not set
 	
 // Multi-Language support code enabler for non-GUI usage
@@ -108,18 +111,44 @@ $parityTuningSizeInHistory = version_compare($parityTuningUnraidVersion,'6.11.0'
 
 if (file_exists(PARITY_TUNING_EMHTTP_DISKS_FILE)) {
 	$disks=parse_ini_file(PARITY_TUNING_EMHTTP_DISKS_FILE, true);
-	$parityTuningParity1=($disks['parity']['status']=='DISK_NP_DSBL')?? false;
-	$parityTuningParity2=($disks['parity2']['status']=='DISK_NP_DSBL')?? false;
-	// parityTuningLoggerTesting ("parityTuningParity1: $parityTuningParity1, parityTuningParity2 : $parityTuningParity2");
-	$parityTuningNoParity =(($parityTuningParity1==false) && ($parityTuningParity2==false));
+	$parityTuningNoParity = ($disks['parity']['status'] ?? '') == 'DISK_NP_DSBL' && ($disks['parity2']['status'] ?? '') == 'DISK_NP_DSBL';
 	if ($parityTuningNoParity) parityTuningLoggerTesting ("No Parity disk installed");
 }
 
 
-// Plugin cannot handle increments if standard Unbraid setting set to cumulative
-$parityTuningCumulative = $dynamixCfg['parity']['cumulative'] ?? '0';  // Assume 0 if not set
+// Unraid makes the increments of checks itself. Without parity, or on no schedule or a daily one, it does not, though the option can still be saved as on
+$parityTuningCumulative = ($dynamixCfg['parity']['cumulative'] ?? 0) && $dynamixCfg['parity']['mode'] > 1 && empty($parityTuningNoParity);
 if ($parityTuningCumulative) {
 	parityTuningLoggerTesting ("Cumulative option set at Unraid level");
+}
+
+function cumulativeText() {
+	return _('Cumulative parity check is on in Unraid, so Unraid splits the check itself and this plugin leaves that alone') . '. '
+		 . _('To let the plugin do it, go to Settings → Scheduler → Parity Check, set "Cumulative parity check" to No and click Apply') . '.';
+}
+
+// Its script for this only acts on a check of parity, not on a read check, a rebuild or a clear
+function splitByUnraid($action) {
+	global $parityTuningCumulative;
+	return $parityTuningCumulative && startsWith($action, 'check P');
+}
+
+// When Unraid starts its check: the minute of the day, and the weekdays if those are fixed. Null without a schedule
+function unraidCheckStart() {
+	global $dynamixCfg;
+	$parity = $dynamixCfg['parity'];
+	if ($parity['mode'] < 1 || !preg_match('/^(\d+) (\d+)$/', $parity['hour'], $at)) return null;
+	$fixed = in_array($parity['mode'], [2, 5]) && $parity['day'] != '*';	// other schedules keep the day of an earlier one
+	return ['time' => $at[2] * 60 + $at[1], 'days' => $fixed ? array_map('intval', explode(',', $parity['day'])) : []];
+}
+
+// Whether the check that Unraid starts on its schedule corrects: NOCORRECT for No, nothing for Yes.
+// The schedule itself comes first, because the saved setting can be missing and then reads as No
+function scheduledCheckMode() {
+	global $dynamixCfg;
+	$schedule = (string)@file_get_contents(PLUGINS_DIR . '/dynamix/parity-check.cron');
+	$write = preg_match('/mdcmd check(.*)&>/', $schedule, $option) ? trim($option[1]) : $dynamixCfg['parity']['write'];
+	return strtolower($write) == 'nocorrect' ? 'nocorrect' : 'correct';
 }
 
 // Decide if backup plugin installed
@@ -129,27 +158,14 @@ if ($parityTuningNoBackup) {
 	parityTuningLoggerTesting ("No appdata backupo plugin installed");
 }
 
-// Decide if Docker active
-$parityTuningDockerEnabled = (parse_ini_file('/boot/config/docker.cfg')['DOCKER_ENABLED']??"no")=="yes";
-if (!$parityTuningDockerEnabled) {
-	parityTuningLoggerTesting ("Docker not enabled");
-}
-
-// Decide if experimental mode active (for developing features not yet released.
-
-$parityTuningExperimental = file_exists(PARITY_TUNING_FILE_PREFIX . 'experimental');
-if ($parityTuningExperimental) {
-	parityTuningLoggerTesting ("Experimental mode active");
-}
-
-
 // load some state information into global variables for directly referencing elsewhere.
 // (written as a function to facilitate reloads)
 function loadVars($delay = 0) {
 	global $var;
 	global $parityTuningServer, $parityTuningStarted, $parityTuningPos, $parityTuningSize;
 	global $parityTuningAction, $parityTuningActive, $parityTuningPaused;
-	global $parityTuningCorrecting, $parityTuningErrors, $parityTuningDockerEnabled;
+	global $parityTuningCorrecting, $parityTuningErrors;
+	global $parityTuningDescription;
 	
 	if (! file_exists(PARITY_TUNING_EMHTTP_VAR_FILE)) {		// Protection against running plugin while system initializing so this file not yet created
 		parityTuningLoggerTesting(sprintf('Trying to populate before %s created so ignored',  PARITY_TUNING_EMHTTP_VAR_FILE));
@@ -171,18 +187,12 @@ function loadVars($delay = 0) {
 	$parityTuningPaused     = ($parityTuningActive && ($var['mdResync'] == 0)) ? 1 : 0; // Array action is paused
     $parityTuningCorrecting = $var['mdResyncCorr'];
     $parityTuningErrors     = $var['sbSyncErrs'];
+	// One that is over keeps its name, for the messages about its end
+	if ($parityTuningActive) $parityTuningDescription = actionDescription($parityTuningAction, $parityTuningCorrecting);
 }
+$parityTuningDescription = _('No array operation in progress');
 loadVars();
-
-
-// Load up default description to avoid redundant calls elsewhere
-// TODO - decide if this really is worth doing?
-if (isset($parityTuningActive) && $parityTuningActive) {
-	$parityTuningDescription = actionDescription($parityTuningAction, $parityTuningCorrecting);
-	parityTuningLoggerDebug($parityTuningDescription.' '.($parityTuningPaused ? _('paused') : _('running')));
-} else {
-	$parityTuningDescription = _('No array operation in progress');
-}
+if (!empty($parityTuningActive)) parityTuningLoggerDebug($parityTuningDescription.' '.($parityTuningPaused ? _('paused') : _('running')));
 
 // ----------------------- Support/Utility  Functions ----------------------------
 
@@ -196,6 +206,22 @@ function parityTuningMarkerTidy($name) {
 	return $name;
 }
 
+// Pattern for the five fields of a cron entry as Unraid's cron (dcron) reads them, also used in JavaScript
+function cronTimePattern() {
+	$fields = [];
+	foreach (['', '', '', '|[Jj]an|[Ff]eb|[Mm]ar|[Aa]pr|[Mm]ay|[Jj]un|[Jj]ul|[Aa]ug|[Ss]ep|[Oo]ct|[Nn]ov|[Dd]ec',
+			  '|[Ss]un|[Mm]on|[Tt]ue|[Ww]ed|[Tt]hu|[Ff]ri|[Ss]at'] as $names) {
+		$item = "(\\*|(\\d+$names)(-(\\d+$names))?)(\\/\\d+)?";
+		$fields[] = "$item(,$item)*";
+	}
+	return '^[ \t]*' . implode('[ \t]+', $fields) . '[ \t]*$';
+}
+
+// A text as it goes into a page. One that is a translation already has some characters as entities
+function parityTuningHtml($text) {
+	return htmlspecialchars((string)$text, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8', false);
+}
+
 // Set marker file to remember some state information we have detected
 // (put date/time into file so can tie it back to syslog if needed)
 //       ~~~~~~~~~~~~~~~~
@@ -203,7 +229,7 @@ function createMarkerFile ($filename) {
 //       ~~~~~~~~~~~~~~~~
 	global $parityTuningAction, $parityTuningCorrecting;
 	if (!file_exists($filename)) {
-		file_put_contents ($filename, date(PARITY_TUNING_DATE_FORMAT, LOCK_EX));
+		file_put_contents ($filename, date(PARITY_TUNING_DATE_FORMAT), LOCK_EX);
 		parityTuningLoggerTesting(parityTuningMarkerTidy($filename) ." created"); 
 //		parityTuningLoggerTesting(parityTuningMarkerTidy($filename)." created to indicate " . actionDescription($parityTuningAction, $parityTuningCorrecting) . " state");
 	}
@@ -225,6 +251,16 @@ function parityTuningDeleteFile($name) {
 }
 
 
+// The type of an array operation according to which marker files exist
+function markedTriggerType($action) {
+	if (! startsWith($action, 'check')) return 'AUTOMATIC';
+	foreach (['SCHEDULED' => PARITY_TUNING_SCHEDULED_FILE, 'AUTOMATIC' => PARITY_TUNING_AUTOMATIC_FILE,
+			  'MANUAL' => PARITY_TUNING_MANUAL_FILE, 'PARTIAL' => PARITY_TUNING_PARTIAL_FILE] as $type => $marker) {
+		if (file_exists($marker)) return $type;
+	}
+	return 'MANUAL';	// its start was not caught
+}
+
 // get the type of a check according to which marker files exist
 // (plus apply some consistency checks against scenarios that should not happen)
 //		 ~~~~~~~~~~~~~~~~~~~~
@@ -242,51 +278,31 @@ function operationTriggerType($action = null, $active=null) {
 			return '';
 		}
 	}
-	if (! startsWith($action, 'check')) {
-		parityTuningLoggerTesting ('... ' . _('not a parity check so always treat it as an automatic operation'));
-		createMarkerFile (PARITY_TUNING_AUTOMATIC_FILE);
-		if (file_exists(PARITY_TUNING_SCHEDULED_FILE)) {
-			parityTuningLogger("WARNING: scheduled marker file found for $parityTuningAction");
-			parityTuningDeleteFile(PARITY_TUNING_SCHEDULED_FILE);
-		}
-		if (file_exists(PARITY_TUNING_MANUAL_FILE))	{
-			parityTuningLogger("WARNING: manual marker file found for $parityTuningAction");
-			parityTuningDeleteFile(PARITY_TUNING_MANUAL_FILE);
-		}
-		return 'AUTOMATIC';
-	} else {
-		// If we have not caught the start then assume an automatic parity check
-		if (file_exists(PARITY_TUNING_SCHEDULED_FILE)) {
-			parityTuningLoggerTesting ('... ' . _('appears to be marked as scheduled parity check'));
-			if (file_exists(PARITY_TUNING_MANUAL_FILE))	{
-				parityTuningLogger("WARNING: marker file found for both scheduled and manual $parityTuningAction");
-				parityTuningDeleteFile(PARITY_TUNING_SCHEDULED_FILE);
-			}
-			if (file_exists(PARITY_TUNING_AUTOMATIC_FILE)) {
-				parityTuningLogger("WARNING: marker file found for both scheduled and automatic $$parityTuningAction");
-				parityTuningDeleteFile(PARITY_TUNING_SCHEDULED_FILE);
-			}
-			return 'SCHEDULED';
-		} else if (file_exists(PARITY_TUNING_AUTOMATIC_FILE)) {
-			parityTuningLoggerTesting ('... ' . _('appears to be marked as automatic parity check'));
-			if (file_exists(PARITY_TUNING_MANUAL_FILE))	{
-				parityTuningLogger("WARNING: marker file found for both automatic and manual $parityTuningAction");
-				parityTuningDeleteFile(PARITY_TUNING_MANUAL_FILE);
-			}
-			return 'AUTOMATIC';
-		} else if (file_exists(PARITY_TUNING_MANUAL_FILE)) {
-			parityTuningLoggerTesting ('... ' . _('appears to be manual parity check'));
-			return 'MANUAL';
-		} else if (file_exists(PARITY_TUNING_PARTIAL_FILE)) {
-			parityTuningLoggerTesting ('... ' . _('appears to be partial parity check'));
-			return 'PARTIAL';			
-		} else {
-	
-			parityTuningLoggerTesting ('... ' . _('trigger unknown - assume manual'));
+	$type = markedTriggerType($action);
+	if (PHP_SAPI != 'cli') return $type;	// opening a page must not change the marker files
+	parityTuningLoggerTesting("... trigger type $type");
+	switch ($type) {
+		case 'SCHEDULED':
+			if (file_exists(PARITY_TUNING_MANUAL_FILE) || file_exists(PARITY_TUNING_AUTOMATIC_FILE)) dropMarkerFile(PARITY_TUNING_SCHEDULED_FILE);
+			break;
+		case 'AUTOMATIC':
+			createMarkerFile (PARITY_TUNING_AUTOMATIC_FILE);
+			dropMarkerFile(PARITY_TUNING_SCHEDULED_FILE);
+			dropMarkerFile(PARITY_TUNING_MANUAL_FILE);
+			break;
+		case 'MANUAL':
 			createMarkerFile (PARITY_TUNING_MANUAL_FILE);
-			return 'MANUAL';
-		}
+			break;
 	}
+	return $type;
+}
+
+// Delete a marker file that contradicts another one
+function dropMarkerFile($marker) {
+	global $parityTuningAction;
+	if (!file_exists($marker)) return;
+	parityTuningLogger('WARNING: ' . parityTuningMarkerTidy($marker) . " contradicts another one for $parityTuningAction");
+	parityTuningDeleteFile($marker);
 }
 
 // Get the long text description of an active array operation
@@ -313,10 +329,7 @@ function actionDescription($action, $correcting = null, $trigger = null, $active
 						break;
         case 'clear':   $ret = _('Disk Clear');
 						break;
-        case 'check':   $type = (count($act) == 1) 
-								?
-								: _('Parity Check');
-						parityTuningLoggerTesting("triggerType: $trigger");
+        case 'check':   parityTuningLoggerTesting("triggerType: $trigger");
 						switch (strtoupper($trigger)) {
 							case 'AUTOMATIC': 
 								$trigger =  _('Automatic');
@@ -357,50 +370,15 @@ function parityTuningPartial() {
 	return ( file_exists(PARITY_TUNING_PARTIAL_FILE));
 }
 
-//	Get a list of docker containers.
-//  If the $status parameter is provided then the list is restricted ones with that status.
-//	Expected values of $status to check for are:
-//		running/up
-//		paused
-//  Returns:
-//		false if none found
-//		array of containers found
-//
-//	TODO:  Do we need to check if array started?
+// Why no partial check can be started now, '' if one can
 
-//       ~~~~~~~~~~~~~~~~~~~
-function dockerContainerList($wantedStatus=null) {
-//       ~~~~~~~~~~~~~~~~~~~
-    global $parityTuningDockerEnabled;
-	$dockerList = [];
-	if ($parityTuningDockerEnabled) {
-		parityTuningLoggerTesting("DockerContainerStatus($wantedStatus)");
-			// Create list of dockers in json format
-		$containersJson=null;
-		$resultCode=null;
-		exec('/usr/bin/docker ps -a --format \'json\'',$containersJson,$resultCode);
-		if ($resultCode != 0) {
-			parityTuningLoggerTesting("dockerContainerList(): failed to get docker list");
-			return false;
-		}
-		file_put_contents (PARITY_TUNING_FILE_PREFIX . 'docker', print_r($containersJson, true));
-		// parityTuningLoggerTesting("containersJson: ".print_r($containersJson,true));
-		parityTuningLoggerTesting("docker count: ".count($containersJson));
-		foreach ($containersJson as $containerJson) {
-			parityTuningLoggerTesting("dockerJson: $containerJson");
-			$container = json_decode($containerJson, true);
-			$name=$container['Names'];
-			$status=$container['Status'];
-			parityTuningLoggerTesting("name: $name, Status:$status");
-			if (is_null($wantedStatus) || $status == $wantedStatus) {
-				// Add to list of dockers to be returned.
-				array_push ($dockerList,$container);
-				// parityTuningLoggerTesting("added docker $name to return value list");
-			}
-		}
-		
-	}
-	return $dockerList;
+function parityTuningPartialObstacle() {
+	global $parityTuningStarted, $parityTuningNoParity, $parityTuningActive, $parityTuningPaused, $parityTuningDescription;
+	if (!$parityTuningStarted) return _('Array must be started to use this assistant');
+	if ($parityTuningNoParity) return _('No Parity disk present');
+	if (file_exists(PARITY_TUNING_RESTART_FILE)) return _('Restart pending');
+	if (!$parityTuningActive) return '';
+	return $parityTuningDescription . ' ' . ($parityTuningPaused ? _('paused') : _('running'));
 }
 
 // Logging functions
@@ -412,16 +390,16 @@ function dockerContainerList($wantedStatus=null) {
 function parityTuningLogger($string) {  
 //       ~~~~~~~~~~~~~~~~
   global $parityTuningCfg, $parityTuningServer;	
-  $logTarget = $parityTuningCfg['parityTuningLogTarget'];
-  $logName = parityTuningPartial() ? "Parity Problem Assistant" : "Parity Check Tuning";
+  $logTarget = $parityTuningCfg['parityTuningLogging'] > 1 ? $parityTuningCfg['parityTuningLogTarget'] : 0;
+  $logName = parityTuningPartial() ? "Parity Problems Assistant" : "Parity Check Tuning NG";
   if ($logTarget > 0) {
 	 $line = date(PARITY_TUNING_DATE_FORMAT) . ' ' . $parityTuningServer . " $logName: $string\n";
 	 file_put_contents(PARITY_TUNING_LOG_FILE, $line, FILE_APPEND | LOCK_EX);
   }
-  $string = str_replace("'","",$string);
   if ($logTarget < 2)  {
-	$cmd = 'logger -t "' . $logName . '" "' . $string . '"';
-	shell_exec($cmd);
+	openlog($logName, 0, LOG_USER);
+	syslog(LOG_NOTICE, $string);
+	closelog();		// the web server goes on to other pages
   }
 }
 
