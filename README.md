@@ -2,7 +2,13 @@
 
 A fork, by chodeus, of Parity Check Tuning by Dave Walker (itimpi). Changes are listed in [CHANGELOG.md](CHANGELOG.md). Please don't ask for help with it in the Unraid forums.
 
-To install the beta, which gets fixes and features first, paste this into **Plugins > Install Plugin**. If you have the original, install this over it: uninstalling the original first deletes its settings.
+To install it, paste this into **Plugins > Install Plugin**. If you have the original, install this over it: uninstalling the original first deletes its settings.
+
+```
+https://raw.githubusercontent.com/chodeus/Parity-Check-Tuning-NG/main/parity.check.tuning.plg
+```
+
+For the beta, which gets fixes and features first:
 
 ```
 https://raw.githubusercontent.com/chodeus/Parity-Check-Tuning-NG/beta/parity.check.tuning.plg
