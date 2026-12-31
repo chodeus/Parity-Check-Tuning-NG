@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
 
       - name: Install tools
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libxml2-utils shellcheck php-cli
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libxml2-utils shellcheck php-cli php-cgi
 
       - name: Plugin manifest
         run: xmllint --noout parity.check.tuning.plg

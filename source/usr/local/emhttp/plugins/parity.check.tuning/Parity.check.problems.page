@@ -37,7 +37,7 @@ else:
 <? 
 loadVars(0);
 $obstacle = parityTuningPartialObstacle();
-if ($obstacle) echo "<p class='notice'>$obstacle</p>";
+if ($obstacle) echo "<p class='notice'>" . parityTuningHtml($obstacle) . "</p>";
 
 ?>
 
@@ -183,7 +183,7 @@ function positionPopup() {
        value="<?=PARITY_TUNING_PHP_FILE?>">
 <input type="hidden"
        name="#arg[1]"
-       value="partial"><span style="float:right"><?=$parityTuningVersion?></span>
+       value="partial"><span style="float:right"><?=parityTuningHtml($parityTuningVersion)?></span>
 :parityProblems_intro_plug:
 The **Parity Problems Assistant** is part of the **Parity Check Tuning NG** plugin.<p/>
 The current status is **EXPERIMENTAL** and it is always possible that this assistant may be removed in the future.<p/>
@@ -218,14 +218,14 @@ This can be much faster than having to run a full parity check or read check to 
 <input type="text"
          size='1' class='narrow'
          name="parityProblemStartSector"
-         value="<?=$parityTuningCfg['parityProblemStartSector']?>"
+         value="<?=parityTuningHtml($parityTuningCfg['parityProblemStartSector'])?>"
          onchange="changeProblemStartSector(this.form)"> <?=_('sector')?>
 </span>
 <span id="parityProblemPercentStart">
 <input type="text"
          size='1' class='narrow'
          name="parityProblemStartPercent"
-         value="<?=$parityTuningCfg['parityProblemStartPercent']?>"
+         value="<?=parityTuningHtml($parityTuningCfg['parityProblemStartPercent'])?>"
          onchange="changeProblemStartPercent(this.form)"> <?=_('percent')?>
 </span>
 
@@ -242,14 +242,14 @@ This can be much faster than having to run a full parity check or read check to 
 <input type="text"
          size='1' class='narrow'
          name="parityProblemEndSector"
-         value="<?=$parityTuningCfg['parityProblemEndSector']?>"
+         value="<?=parityTuningHtml($parityTuningCfg['parityProblemEndSector'])?>"
          onchange="changeProblemEndSector(this.form)"> <?=_('sector')?>
 </span>
 <span id="parityProblemPercentEnd">
 <input type="text"
          size='1' class='narrow'
          name="parityProblemEndPercent"
-         value="<?=$parityTuningCfg['parityProblemEndPercent']?>"
+         value="<?=parityTuningHtml($parityTuningCfg['parityProblemEndPercent'])?>"
          onchange="changeProblemEndPercent(this.form)"> <?=_('percent')?>
 </span>
 

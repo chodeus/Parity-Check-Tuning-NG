@@ -49,6 +49,7 @@ define('PARITY_TUNING_SCHEDULED_FILE', PARITY_TUNING_FILE_PREFIX . 'scheduled');
 define('PARITY_TUNING_MANUAL_FILE',    PARITY_TUNING_FILE_PREFIX . 'manual');   // Created when we detect an array operation started manually
 define('PARITY_TUNING_AUTOMATIC_FILE', PARITY_TUNING_FILE_PREFIX . 'automatic');// Created when we detect an array operation started automatically after unclean shutdown
 define('PARITY_TUNING_DATE_FORMAT', 'Y M d H:i:s');
+define('PARITY_TUNING_CRON_TIME', '^[\w*,\/-]+( [\w*,\/-]+){4}$');	// Pattern for the five fields of a cron entry, also used in JavaScript
 // Logging modes supported
 define('PARITY_TUNING_LOGGING_BASIC' , '0');
 define('PARITY_TUNING_LOGGING_DEBUG' , '1');
@@ -205,6 +206,11 @@ function parityTuningMarkerTidy($name) {
 	return $name;
 }
 
+// A text as it goes into a page. One that is a translation already has some characters as entities
+function parityTuningHtml($text) {
+	return htmlspecialchars((string)$text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false);
+}
+
 // Set marker file to remember some state information we have detected
 // (put date/time into file so can tie it back to syslog if needed)
 //       ~~~~~~~~~~~~~~~~
@@ -234,6 +240,16 @@ function parityTuningDeleteFile($name) {
 }
 
 
+// The type of an array operation according to which marker files exist
+function markedTriggerType($action) {
+	if (! startsWith($action, 'check')) return 'AUTOMATIC';
+	foreach (['SCHEDULED' => PARITY_TUNING_SCHEDULED_FILE, 'AUTOMATIC' => PARITY_TUNING_AUTOMATIC_FILE,
+			  'MANUAL' => PARITY_TUNING_MANUAL_FILE, 'PARTIAL' => PARITY_TUNING_PARTIAL_FILE] as $type => $marker) {
+		if (file_exists($marker)) return $type;
+	}
+	return 'MANUAL';	// its start was not caught
+}
+
 // get the type of a check according to which marker files exist
 // (plus apply some consistency checks against scenarios that should not happen)
 //		 ~~~~~~~~~~~~~~~~~~~~
@@ -251,51 +267,31 @@ function operationTriggerType($action = null, $active=null) {
 			return '';
 		}
 	}
-	if (! startsWith($action, 'check')) {
-		parityTuningLoggerTesting ('... ' . _('not a parity check so always treat it as an automatic operation'));
-		createMarkerFile (PARITY_TUNING_AUTOMATIC_FILE);
-		if (file_exists(PARITY_TUNING_SCHEDULED_FILE)) {
-			parityTuningLogger("WARNING: scheduled marker file found for $parityTuningAction");
-			parityTuningDeleteFile(PARITY_TUNING_SCHEDULED_FILE);
-		}
-		if (file_exists(PARITY_TUNING_MANUAL_FILE))	{
-			parityTuningLogger("WARNING: manual marker file found for $parityTuningAction");
-			parityTuningDeleteFile(PARITY_TUNING_MANUAL_FILE);
-		}
-		return 'AUTOMATIC';
-	} else {
-		// If we have not caught the start then assume an automatic parity check
-		if (file_exists(PARITY_TUNING_SCHEDULED_FILE)) {
-			parityTuningLoggerTesting ('... ' . _('appears to be marked as scheduled parity check'));
-			if (file_exists(PARITY_TUNING_MANUAL_FILE))	{
-				parityTuningLogger("WARNING: marker file found for both scheduled and manual $parityTuningAction");
-				parityTuningDeleteFile(PARITY_TUNING_SCHEDULED_FILE);
-			}
-			if (file_exists(PARITY_TUNING_AUTOMATIC_FILE)) {
-				parityTuningLogger("WARNING: marker file found for both scheduled and automatic $parityTuningAction");
-				parityTuningDeleteFile(PARITY_TUNING_SCHEDULED_FILE);
-			}
-			return 'SCHEDULED';
-		} else if (file_exists(PARITY_TUNING_AUTOMATIC_FILE)) {
-			parityTuningLoggerTesting ('... ' . _('appears to be marked as automatic parity check'));
-			if (file_exists(PARITY_TUNING_MANUAL_FILE))	{
-				parityTuningLogger("WARNING: marker file found for both automatic and manual $parityTuningAction");
-				parityTuningDeleteFile(PARITY_TUNING_MANUAL_FILE);
-			}
-			return 'AUTOMATIC';
-		} else if (file_exists(PARITY_TUNING_MANUAL_FILE)) {
-			parityTuningLoggerTesting ('... ' . _('appears to be manual parity check'));
-			return 'MANUAL';
-		} else if (file_exists(PARITY_TUNING_PARTIAL_FILE)) {
-			parityTuningLoggerTesting ('... ' . _('appears to be partial parity check'));
-			return 'PARTIAL';			
-		} else {
-	
-			parityTuningLoggerTesting ('... ' . _('trigger unknown - assume manual'));
+	$type = markedTriggerType($action);
+	if (PHP_SAPI != 'cli') return $type;	// opening a page must not change the marker files
+	parityTuningLoggerTesting("... trigger type $type");
+	switch ($type) {
+		case 'SCHEDULED':
+			if (file_exists(PARITY_TUNING_MANUAL_FILE) || file_exists(PARITY_TUNING_AUTOMATIC_FILE)) dropMarkerFile(PARITY_TUNING_SCHEDULED_FILE);
+			break;
+		case 'AUTOMATIC':
+			createMarkerFile (PARITY_TUNING_AUTOMATIC_FILE);
+			dropMarkerFile(PARITY_TUNING_SCHEDULED_FILE);
+			dropMarkerFile(PARITY_TUNING_MANUAL_FILE);
+			break;
+		case 'MANUAL':
 			createMarkerFile (PARITY_TUNING_MANUAL_FILE);
-			return 'MANUAL';
-		}
+			break;
 	}
+	return $type;
+}
+
+// Delete a marker file that contradicts another one
+function dropMarkerFile($marker) {
+	global $parityTuningAction;
+	if (!file_exists($marker)) return;
+	parityTuningLogger('WARNING: ' . parityTuningMarkerTidy($marker) . " contradicts another one for $parityTuningAction");
+	parityTuningDeleteFile($marker);
 }
 
 // Get the long text description of an active array operation

@@ -20,9 +20,9 @@ function parse_text($text) {
 PHP
   cat > "$root/render.php" <<'PHP'
 <?php
-$docroot = $argv[1];
+$docroot = getenv('DOCROOT');
 require "$docroot/webGui/include/Translations.php";
-eval('?>' . parse_text(explode("---\n", file_get_contents('php://stdin'), 2)[1]));
+eval('?>' . parse_text(explode("---\n", file_get_contents(getenv('PAGE')), 2)[1]));
 PHP
   cat > "$root/browser.js" <<'JS'
 // A page's fields, scripts and handlers, without a browser: node browser.js <html> <what to do>
@@ -59,7 +59,10 @@ vm.runInContext(process.argv[3], page);
 console.log(out.join('\n'));
 JS
 }
-render() { moved < "$source/$1" | php -d disable_functions=_ -d short_open_tag=1 -d date.timezone=UTC "$root/render.php" "$root/usr/local/emhttp" > "$root/page.html" 2>&1; }
+render() {  # as the web server does
+  moved < "$source/$1" > "$root/$1"
+  DOCROOT="$root/usr/local/emhttp" PAGE="$root/$1" php-cgi -q -d opcache.enable=0 -d disable_functions=_ -d short_open_tag=1 -d date.timezone=UTC "$root/render.php" > "$root/page.html" 2>&1
+}
 page() { render "$1"; node "$root/browser.js" "$root/page.html" "$2" 2>&1 | head -4; }
 increments() { page Parity.check.tuning.page "$1"; }
 problems() { page Parity.check.problems.page "$1"; }
@@ -165,6 +168,9 @@ check "not the same one twice" "$(increments 'form.parityTuningPauseCustom.value
 not saved"
 check "nor one that is not a crontab entry" "$(increments 'form.parityTuningPauseCustom.value = "0 7 * *"; apply()')" "$custom
 not saved"
+check "nor one with a sign that Unraid's cron does not know" "$(increments 'form.parityTuningPauseCustom.value = "0 7 ? * *"; apply()')" "$custom
+not saved"
+check "names and steps are fine" "$(increments 'form.parityTuningPauseCustom.value = "*/20 7-9,12 1 jan,Feb mon-fri"; apply()')" "saved"
 check "but it is once that is put right" "$(increments 'form.parityTuningPauseCustom.value = "0 7 * *"; apply(); form.parityTuningPauseCustom.value = "0 7 * * *"; apply()' | tail -1)" "saved"
 
 check "with Unraid's notifications on, those of the plugin can be switched on" "$(increments 'change("parityTuningNotify", "1"); say(form.parityTuningNotify.value)')" 1
@@ -173,6 +179,23 @@ check "with those off it says so, and the option goes back to No" "$(increments 
   "info: Notifications not enabled Before you can set this option to Yes you must first have enabled system notifications.
 0"
 check "and says nothing when it is set to No" "$(increments 'change("parityTuningNotify", "0"); say(form.parityTuningNotify.value)')" 0
+
+array; webgui
+rm "$flash"/*
+for page in tuning problems; do
+  render "Parity.check.$page.page"
+  check "opening the $page page during a check writes nothing to the flash" "$(grep -c '<form' "$root/page.html") $(ls "$flash")" "1 "
+done
+tag='<i>x</i>'
+for name in ResumeCustom PauseCustom HeatHigh HeatLow HeatCritical; do setting "parityTuning$name" "$tag"; done
+for name in StartSector StartPercent EndSector EndPercent; do setting "parityProblem$name" "$tag"; done
+printf '[display]\nunit="%s"\n' "$tag" > "$root/boot/config/plugins/dynamix/dynamix.cfg"
+echo "$tag" > "$plugin/parity.check.tuning.version"
+sed -i.b "s#check P#$tag#" "$root/var/local/emhttp/var.ini"
+for page in "tuning 9" "problems 6"; do
+  render "Parity.check.${page% *}.page"
+  check "what is saved comes out on the ${page% *} page as text" "$(grep -c "$tag" "$root/page.html") $(grep -o '&lt;i&gt;x&lt;/i&gt;' "$root/page.html" | wc -l | tr -d ' ')" "0 ${page#* }"
+done
 
 array; webgui; idle
 check "a partial check can be started" "$(problems 'apply(); say(ids.Apply.disabled, form.parityProblemType.value)')" "saved

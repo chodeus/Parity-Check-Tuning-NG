@@ -21,7 +21,7 @@ Click to show Array Operations history=
 Data Rebuild=
 Debug=
 Disk Clear=
-Drives been above resume temperature threshold for %s minutes=
+Drives have been above resume temperature threshold for %s minutes=
 entry in %s format=
 ; %s is always substituted with link to how 'crontab' entries are formatted
 High disk temperatures can shutdown server=
@@ -90,6 +90,8 @@ A crontab entry should have 5 space-separated values defining the minutes, hour,
 Click on the crontab link to get more details on valid formats=
 
 Pause and Resume times=
+Pause and Resume times not valid=
+Array operations will not be paused or resumed at set times until this is corrected in the settings=
 The Pause and Resume times cannot be identical=
 
 Notifications not enabled=
@@ -301,12 +303,6 @@ Scheduled=
 Disk-Clear=
 Canceled=
 No parity check history present=
-not a parity check so always treat it as an automatic operation=
-appears to be marked as scheduled parity check=
-appears to be marked as automatic parity check=
-appears to be manual parity check=
-appears to be partial parity check=
-trigger unknown - assume manual=
 no action taken as appears restart outstanding=
 Restart requested - but appears to not be happening=
 Inconsistent state information - Restart requested but no progress file=

@@ -23,6 +23,9 @@ server() {
   for f in "$plugin"/*.php "$plugin"/*.sh; do
     moved < "$source/${f##*/}" | sed -E -e 's#(sleep ?|time_sleep_until)\(#min(0, #' -e "s#syslog\(LOG_NOTICE, (.*)\);#file_put_contents('$root/syslog', \1 . \"\\n\", FILE_APPEND);#" > "$f"
   done
+  # Runs of its own that it starts
+  sed -i.b '1s|.*|#!/usr/bin/env -S php -d short_open_tag=1 -d date.timezone=UTC|' "$plugin/parity.check.tuning.php"
+  chmod +x "$plugin/parity.check.tuning.php"
   echo 'version="7.2.3"' > "$root/etc/unraid-version"
   # What the plugin uses of Unraid's own PHP
   touch "$plugins/dynamix/include/Wrappers.php"
@@ -42,7 +45,7 @@ PHP
   cat > "$root/usr/local/emhttp/webGui/include/Translations.php" <<'PHP'
 <?php
 function parse_plugin($name) {}
-if (!function_exists('_')) { function _($text) { return str_replace("'", '&apos;', $text); } }
+if (!function_exists('_')) { function _($text, $do = -1) { return str_replace("'", '&apos;', $text); } }
 PHP
 }
 
@@ -94,6 +97,8 @@ mover_ends() { rm -r "$root/var/run/mover.pid" "$root/proc/4242"; }
 unraid_parity() { printf '%s="%s"\n' "$@" >> "$root/boot/config/plugins/dynamix/dynamix.cfg"; }  # name, value, ... as on Unraid's Scheduler page
 setting() { echo "$1=\"$2\"" >> "$flash/parity.check.tuning.cfg"; }
 plugin() { PATH="$root/bin:$PATH" php -d short_open_tag=1 -d date.timezone=UTC "$plugin/parity.check.tuning.php" "$@" 2>&1; }
+# A file of the plugin as the web server runs it when its address is opened
+web() { PATH="$root/bin:$PATH" php-cgi -q -d opcache.enable=0 -d disable_functions=_ -d short_open_tag=1 -d date.timezone=UTC "$1" 2>&1; }
 parity_check() { ln -sf "$plugin/parity.check.tuning.php" "$root/bin/parity.check"; PATH="$root/bin:$PATH" php -d short_open_tag=1 -d date.timezone=UTC "$root/bin/parity.check" "$@" 2>&1; }
 # What the plugin did since the last call: the commands it gave Unraid, then the notifications it sent
 did() { cat "$root/mdcmd.log" "$root/notify.log"; : > "$root/mdcmd.log"; : > "$root/notify.log"; }
@@ -105,6 +110,13 @@ hours() { setting parityTuningResumeHour "$1"; setting parityTuningResumeMinute 
 hour() { echo $(((10#$(TZ=UTC date +%H) + $1) % 24)); }
 inside() { hours "$(hour 23)" "$(hour 2)"; }
 outside() { rm -f "$flash/parity.check.tuning.increment"; hours 0 0; }
+# Something that goes on each second that the plugin waits for the end of an operation
+while_waiting_for_end() {
+  { declare -p root; declare -f var idle canceled; echo "$1"; } > "$root/second.sh"
+  # shellcheck disable=SC2016
+  sed -i.b '/for (\$wait = /{n;s#min(0, 1)#exec("bash '"$root"'/second.sh")#;}' "$plugin/parity.check.tuning.php"
+  grep -q second.sh "$plugin/parity.check.tuning.php" || { echo "FAIL nothing goes on while it waits for the end"; failed=1; }
+}
 # Something that goes on while the plugin waits, instead of the wait
 during_waits() {
   { declare -p root; echo "$1"; } > "$root/wait.sh"

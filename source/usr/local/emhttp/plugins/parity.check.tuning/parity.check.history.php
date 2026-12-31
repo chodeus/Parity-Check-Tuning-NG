@@ -161,6 +161,7 @@ if (file_exists($log)) {
     // handle both old and new speed notation
     $speed = $speed ? (is_numeric($speed) ? my_scale($speed,$unit,1)." $unit/s" : $speed) : _('Unavailable');
     $status = $status==0 ? _('OK') : ($status==-4 ? _('Canceled') : $status);
+    [$action,$date,$size,$duration,$speed,$status,$error] = array_map('parityTuningHtml',[$action,$date,$size,$duration,$speed,$status,$error]);
     array_unshift($list, "<tr><td>$action</td><td>$date</td><td>$size</td><td>&nbsp;$duration</td><td>&nbsp;$speed</td><td>&nbsp;$status</td><td>&nbsp;$error</td>"
 	.($extended?"<td>&nbsp;$elapsed</td><td>&nbsp;$increments</td>":'')."</tr>");
 

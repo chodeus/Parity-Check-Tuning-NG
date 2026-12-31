@@ -261,7 +261,7 @@ check "a hot disk with a reading that Unraid ignores does not count as cool" "$(
 # shellcheck disable=SC2016
 php -r 'touch($argv[1], time() - 33 * 60);' "$flash/parity.check.tuning.hot"
 plugin monitor
-check "nor after half an hour, when a notification says how long it takes" "$(did)" "Waiting | Drives been above resume temperature threshold for 33 minutes<br>$half"
+check "nor after half an hour, when a notification says how long it takes" "$(did)" "Waiting | Drives have been above resume temperature threshold for 33 minutes<br>$half"
 
 array
 setting parityTuningHeat 1
