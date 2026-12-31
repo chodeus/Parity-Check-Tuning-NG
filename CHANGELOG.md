@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2026.12.31
 
 - New: Renamed to Parity Check Tuning NG. It installs over the original plugin and keeps your settings
 - Improved: You get one notification when a check finishes, with the time and average speed of the whole check
