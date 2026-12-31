@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Improved: When a check finishes you get one notification, the plugin's, with the time and average speed of the whole check. Before, Unraid's own came first, with only the last part of it. After a cancel you still get both
+- Improved: Custom pause and resume times are saved only if Unraid's cron accepts them. If a saved one is not valid, a notification says so and no check is paused at a set time
+- Fixed: Opening one of the plugin's pages no longer writes to the flash drive
+- Fixed: Text from your settings, the parity history and translations is always shown as plain text on the plugin's pages
+- Fixed: A check could show the start time of the one before it
+- Fixed: The plugin looks at a scheduled check every 6 minutes from its start. Before, it could keep the slower interval it uses when nothing runs
+- Fixed: In some languages the notification about a finished check did not appear
+
 ## 2026.12.28.5 (beta)
 
 - Improved: The notifications for a pause and a resume at the set hours say how many errors have been found so far
