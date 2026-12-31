@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2026.12.31.1 (beta)
 
 - Improved: When a check finishes you get one notification, the plugin's, with the time and average speed of the whole check. Before, Unraid's own came first, with only the last part of it. After a cancel you still get both
 - Improved: Custom pause and resume times are saved only if Unraid's cron accepts them. If a saved one is not valid, a notification says so and no check is paused at a set time
