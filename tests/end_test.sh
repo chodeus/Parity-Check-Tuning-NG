@@ -66,6 +66,52 @@ idle
 PATH="$root/bin:$PATH" php -d disable_functions=_ -d short_open_tag=1 -d date.timezone=UTC "$plugin/parity.check.tuning.php" waitforend
 check "in another language Unraid still gets the level by the name it knows" "$(grep -o -- '-i [a-z]*' "$root/sent")" "-i normal"
 
+# A run of Unraid's monitor that began before the end, as cron shows it, writes its file when it is done
+unraid_monitor_runs() {
+  running 999000 1000
+  printf '%s\n' '/bin/sh -c /usr/local/emhttp/plugins/dynamix/scripts/monitor &> /dev/null' \
+    '/usr/bin/php -q /usr/local/emhttp/plugins/dynamix/scripts/monitor' > "$root/processes"
+  cp "$root/var/local/emhttp/monitor.ini" "$root/read"
+  cat >> "$root/bin/pgrep" <<SH
+echo x >> "$root/looks"
+[ "\$(wc -l < "$root/looks")" -ne "$1" ] || { cp "$root/read" "$root/var/local/emhttp/monitor.ini"; rm "$root/processes"; }
+SH
+  idle
+  plugin waitforend
+  [ ! -e "$root/processes" ] || cp "$root/read" "$root/var/local/emhttp/monitor.ini"
+}
+unraid_monitor_runs 3
+check "a run of Unraid's monitor at that moment leaves it nothing to report either" "$(messages) $(monitor_ini)" "$finished "
+unraid_monitor_runs 1000
+check "and one that hangs keeps the message back for 20 seconds at most" "$(messages) $(wc -l < "$root/looks" | tr -d ' ')" "$finished 20"
+
+# Two runs of the plugin see the end at the same time: the other one has just taken the progress file
+running 999000 1000
+idle
+echo "mv '$flash/parity.check.tuning.progress' '$flash/parity.check.tuning.progress.save'" > "$root/taken.sh"
+sed -i.b "s#^function parityTuningProgressSave() {#& exec('bash $root/taken.sh');#" "$plugin/parity.check.tuning.php"
+plugin waitforend
+check "the second of two runs that see the end leaves the records to the first" "$(messages) $(markers progress.save)" " 1"
+
+for start in resume started; do
+  running 999000 1000
+  seconds 'idle'
+  speed 100000  # Unraid's place after either is half way
+  if [ $start = resume ]; then inside; var 0 500000 1796639400; speed 100000; fi
+  if [ $start = started ]; then inside; setting parityTuningRestart 1; plugin stopping; canceled 1796639400; for event in stopped starting array_started; do plugin $event; done; did > /dev/null; speed 100000; fi
+  plugin $start
+  settle; sleep 1
+  check "a last part that begins with '$start' is waited for as well" "$(waited) $(messages | tail -1)" "3 $finished"
+done
+
+running 999000 1000
+setting parityProblemEndSector 2000000
+date > "$flash/parity.check.tuning.partial"
+seconds 'idle'
+plugin monitor
+sleep 1
+check "the end of a partial check is the monitor's, which sends another message" "$(waited)$(messages)" ""
+
 running 500000 1
 seconds 'idle'
 plugin monitor

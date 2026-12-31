@@ -21,6 +21,9 @@ history=$(web "$plugin/parity.check.history.php")
 check "the history page shows a check" "$(echo "$history" | grep -o '<td>Scheduled Non-Correcting.*' | sed 's/<[^>]*>/ /g; s/&nbsp;//g; s/  */ /g')" \
   " Scheduled Non-Correcting Parity-Check 2026-12-07, 10:30:00 (Monday) 1 GB 2 hr, 30 min 113.8 MB/s OK 0 2 hr, 30 min 1 "
 check "and what its file holds as text" "$(echo "$history" | grep -c "$tag") $(echo "$history" | grep -o '&lt;i&gt;x&lt;/i&gt;' | wc -l | tr -d ' ')" "0 4"
+sed -i.b "s/return str_replace(/if (\$text == 'Unavailable') \$text = \"N'existe pas\"; return str_replace(/" "$root/usr/local/emhttp/webGui/include/Translations.php"
+echo '2026 Dec  9 10:30:00|9000|0|-4|0|check P|1000000|9000|1|Scheduled Non-Correcting Parity-Check' > "$root/boot/config/parity-checks.log"
+check "a translation with an apostrophe stays as it is" "$(web "$plugin/parity.check.history.php" | grep -o 'N[^;<]*[;<]existe pas')" "N&apos;existe pas"
 check "the syslog page opens" "$(web "$plugin/parity.check.entries.php" | grep -c 'No parity check entries')" 1
 check "and none of this writes to the flash during a check" "$(ls "$flash")" ""
 

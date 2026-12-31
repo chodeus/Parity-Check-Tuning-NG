@@ -86,6 +86,8 @@ SH
   mkdir "$root/sbin"
   printf '#!/bin/bash\necho "shutdown $*" >> "%s"\n' "$root/mdcmd.log" > "$root/sbin/shutdown"
   printf '#!/bin/bash\n' > "$root/usr/local/sbin/update_cron"
+  # shellcheck disable=SC2016
+  printf '#!/bin/bash\ngrep -E -- "$2" "%s" 2>/dev/null\n' "$root/processes" > "$root/bin/pgrep"
   chmod +x "$root"/sbin/* "$root"/usr/local/sbin/* "$root"/bin/* "$root/usr/local/emhttp/webGui/scripts/notify"
 }
 var() {  # mdResync, mdResyncPos, sbSynced2; the operation began on 2026 Dec 7 at 08:00 UTC

@@ -515,7 +515,7 @@ switch (strtolower($command)) {
         }
         break;
 
-	case 'waitforend':	// Started by the monitor
+	case 'waitforend':	// Started by the plugin itself
 		waitForEnd();
 		break;
 
@@ -1096,8 +1096,8 @@ CLI_Status:
         }
         break;
 } // End of $command switch
-// On its own, as cron leaves out the next monitor while this one still runs
-if (strtolower($command) == 'monitor' && endIsNear()) exec(PARITY_TUNING_PHP_FILE . ' "waitforend" > /dev/null 2>&1 &');
+// On its own, as cron leaves out the next run of a job while the last one still runs
+if (in_array(strtolower($command), ['monitor', 'resume', 'started']) && endIsNear()) exec(PARITY_TUNING_PHP_FILE . ' "waitforend" > /dev/null 2>&1 &');
 spacerDebugLine(false, $command);
 exit(0);
 
@@ -1412,6 +1412,7 @@ END_PROGRESS_FOR_LOOP:
 						_('Average Speed'), $speed ?: _('Unavailable'));
 		parityTuningLogger($msg);
 		parityTuningLogger($desc);
+		waitForUnraidMonitor();
 		suppressMonitorNotification();		// first, as the plugin's own can take some seconds to send
 		sendNotification($msg, $desc, (($exitCode == 0 && $corrected == 0) ? 'normal' : 'alert'));
 		
@@ -1458,8 +1459,7 @@ exit_analyze:
 //       ~~~~~~~~~~~~~~~~~~~~~~~~	
 function parityTuningProgressSave() {
 //       ~~~~~~~~~~~~~~~~~~~~~~~~
-	parityTuningDeleteFile(PARITY_TUNING_PROGRESS_SAVE);
-	if (rename (PARITY_TUNING_PROGRESS_FILE, PARITY_TUNING_PROGRESS_SAVE)) {
+	if (@rename (PARITY_TUNING_PROGRESS_FILE, PARITY_TUNING_PROGRESS_SAVE)) {
 		parityTuningLoggerDebug('Old progress file available as ' . PARITY_TUNING_PROGRESS_SAVE);
 		return 1;
 	} else {
@@ -1649,6 +1649,14 @@ function sendTempNotification ($op, $desc, $type='normal') {
         return;
     }
     sendNotificationWithCompletion($op, $desc, $type);
+}
+
+// A run of Unraid's monitor writes back at its end what it had read at its start, so what is cleared meanwhile returns
+
+//       ~~~~~~~~~~~~~~~~~~~~
+function waitForUnraidMonitor() {
+//       ~~~~~~~~~~~~~~~~~~~~
+	for ($i = 0; $i < 20 && exec("pgrep -f 'dynamix/scripts/[m]onitor( |$)' 2>/dev/null") != ''; $i++) sleep(1);
 }
 
 // Suppress notifications about array operations from monitor task

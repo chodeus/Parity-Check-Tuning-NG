@@ -208,7 +208,7 @@ function parityTuningMarkerTidy($name) {
 
 // A text as it goes into a page. One that is a translation already has some characters as entities
 function parityTuningHtml($text) {
-	return htmlspecialchars((string)$text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false);
+	return htmlspecialchars((string)$text, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8', false);
 }
 
 // Set marker file to remember some state information we have detected
