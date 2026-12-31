@@ -170,6 +170,8 @@ check "nor one that is not a crontab entry" "$(increments 'form.parityTuningPaus
 not saved"
 check "nor one with a sign that Unraid's cron does not know" "$(increments 'form.parityTuningPauseCustom.value = "0 7 ? * *"; apply()')" "$custom
 not saved"
+check "nor a name that it does not know" "$(increments 'form.parityTuningPauseCustom.value = "0 7 * * monday"; apply()')" "$custom
+not saved"
 check "names and steps are fine" "$(increments 'form.parityTuningPauseCustom.value = "*/20 7-9,12 1 jan,Feb mon-fri"; apply()')" "saved"
 check "but it is once that is put right" "$(increments 'form.parityTuningPauseCustom.value = "0 7 * *"; apply(); form.parityTuningPauseCustom.value = "0 7 * * *"; apply()' | tail -1)" "saved"
 

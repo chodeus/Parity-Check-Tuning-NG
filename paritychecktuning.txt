@@ -91,7 +91,7 @@ Click on the crontab link to get more details on valid formats=
 
 Pause and Resume times=
 Pause and Resume times not valid=
-Array operations will not be paused or resumed at set times until this is corrected in the settings=
+Array operations will not be paused at set times until this is corrected in the settings=
 The Pause and Resume times cannot be identical=
 
 Notifications not enabled=

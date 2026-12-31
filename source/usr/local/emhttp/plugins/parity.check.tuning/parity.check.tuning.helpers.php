@@ -49,7 +49,7 @@ define('PARITY_TUNING_SCHEDULED_FILE', PARITY_TUNING_FILE_PREFIX . 'scheduled');
 define('PARITY_TUNING_MANUAL_FILE',    PARITY_TUNING_FILE_PREFIX . 'manual');   // Created when we detect an array operation started manually
 define('PARITY_TUNING_AUTOMATIC_FILE', PARITY_TUNING_FILE_PREFIX . 'automatic');// Created when we detect an array operation started automatically after unclean shutdown
 define('PARITY_TUNING_DATE_FORMAT', 'Y M d H:i:s');
-define('PARITY_TUNING_CRON_TIME', '^[ \t]*[\w*,\/-]+([ \t]+[\w*,\/-]+){4}[ \t]*$');	// Pattern for the five fields of a cron entry, also used in JavaScript
+define('PARITY_TUNING_CRON_TIME', cronTimePattern());
 // Logging modes supported
 define('PARITY_TUNING_LOGGING_BASIC' , '0');
 define('PARITY_TUNING_LOGGING_DEBUG' , '1');
@@ -204,6 +204,17 @@ function parityTuningMarkerTidy($name) {
 		$name = str_replace(PARITY_TUNING_FILE_PREFIX, '', $name) . ' marker file';
 	}
 	return $name;
+}
+
+// Pattern for the five fields of a cron entry as Unraid's cron (dcron) reads them, also used in JavaScript
+function cronTimePattern() {
+	$fields = [];
+	foreach (['', '', '', '|[Jj]an|[Ff]eb|[Mm]ar|[Aa]pr|[Mm]ay|[Jj]un|[Jj]ul|[Aa]ug|[Ss]ep|[Oo]ct|[Nn]ov|[Dd]ec',
+			  '|[Ss]un|[Mm]on|[Tt]ue|[Ww]ed|[Tt]hu|[Ff]ri|[Ss]at'] as $names) {
+		$item = "(\\*|(\\d+$names)(-(\\d+$names))?)(\\/\\d+)?";
+		$fields[] = "$item(,$item)*";
+	}
+	return '^[ \t]*' . implode('[ \t]+', $fields) . '[ \t]*$';
 }
 
 // A text as it goes into a page. One that is a translation already has some characters as entities

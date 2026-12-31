@@ -49,12 +49,17 @@ setting parityTuningResumeCustom $' 30  21 *\t* mon-fri '
 plugin config
 check "also with more spaces or a tab, which cron takes" "$(times | head -1)$(did)" $'resume  30  21 *\t* mon-fri '
 for wrong in "0 7 * * *
-* * * * * reboot #" "0 7 * * * reboot #" "0 7 * *" "" "0 7 * * ;"; do
-  setting parityTuningPauseCustom "$wrong"
+* * * * * reboot #" "0 7 * * * reboot #" "0 7 * *" "" "0 7 * * ;" "foo 7 * * *" "0 7 * * monday" "0 7- * * *"; do
+  setting parityTuningPauseCustom '0 7 * * *'
+  setting parityTuningResumeCustom "$wrong"
   plugin config
   check "but not '${wrong//$'\n'/ and }', and that is said" "$(grep -c 'reboot\|"resume"\|"pause"' "$flash/parity.check.tuning.cron") $(grep -c '"monitor"' "$flash/parity.check.tuning.cron") $(did)" \
-    "0 1 Pause and Resume times not valid | Array operations will not be paused or resumed at set times until this is corrected in the settings"
+    "0 1 Pause and Resume times not valid | Array operations will not be paused at set times until this is corrected in the settings"
 done
+setting parityTuningPauseCustom "foo 7 * * *"
+setting parityTuningResumeCustom "0 21 * * *"
+plugin config
+check "a check that is paused now still has its resume when only the time to pause is wrong" "$(times) $(did | cut -d'|' -f1)" "resume 0 21 * * * Pause and Resume times not valid "
 setting parityTuningFrequency 0
 plugin config
 check "a wrong custom time does not matter with daily hours" "$(grep -c '"resume"\|"pause"' "$flash/parity.check.tuning.cron") $(did)" "2 "

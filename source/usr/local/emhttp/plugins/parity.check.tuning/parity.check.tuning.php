@@ -139,7 +139,7 @@ switch (strtolower($command)) {
 	case 'updatecron':
 		// set up cron entries based on current configuration values
 		if (!updateCronEntries()) {
-			sendNotification(_('Pause and Resume times not valid'), _('Array operations will not be paused or resumed at set times until this is corrected in the settings'), 'warning');
+			sendNotification(_('Pause and Resume times not valid'), _('Array operations will not be paused at set times until this is corrected in the settings'), 'warning');
 		}
         break;
 
@@ -2002,11 +2002,12 @@ function updateCronEntries() {
 				parityTuningLoggerDebug("Invalid frequency value: ".$parityTuningCfg['parityTuningFrequency']);
 				break;
 		}
-		// Anything else could add entries of its own
-		$valid = preg_match('/' . PARITY_TUNING_CRON_TIME . '/D', $resumetime) && preg_match('/' . PARITY_TUNING_CRON_TIME . '/D', $pausetime);
+		// Anything else could add entries of its own. No pause without a resume, but a resume without a pause: one can be paused now
+		foreach (['resume' => $resumetime, 'pause' => $pausetime] as $action => $time) {
+			$valid = $valid && preg_match('/' . PARITY_TUNING_CRON_TIME . '/D', $time);
+			if ($valid) $lines[] = "$time " . PARITY_TUNING_PHP_FILE . " \"$action\" &> /dev/null\n";
+		}
 		if ($valid) {
-			$lines[] = "$resumetime " . PARITY_TUNING_PHP_FILE . ' "resume" &> /dev/null' . "\n";
-			$lines[] = "$pausetime " . PARITY_TUNING_PHP_FILE . ' "pause" &> /dev/null' . "\n";
 			parityTuningLoggerDebug (sprintf(_('Created cron entry for scheduled pause and resume'),$pausetime,$resumetime));
 		} else {
 			parityTuningLogger(_('Pause and Resume times not valid'));
